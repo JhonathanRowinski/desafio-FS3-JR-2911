@@ -285,18 +285,137 @@ Com essa abordagem, não preciso garantir que cada mensagem seja entregue ou pro
 
 ### (a) Cadeia de causas · até 8 linhas
 
+1. O PR #311 introduziu um cache em memória sem limite de tamanho ou expiração.
+2. O pico de acessos provocou crescimento contínuo da memória utilizada pelos Pods.
+3. O limite de 256 MiB do container, incompatível com o heap configurado, resultou em OOMKilled.
+4. O Garbage Collector e as reinicializações elevaram o consumo de CPU.
+5. O HPA reagiu aumentando a quantidade de réplicas de 3 para 10.
+6. Os pools de até 20 conexões por réplica esgotaram a capacidade do PostgreSQL.
+7. As probes dependentes do banco falharam, causando reinicializações e retirada de Pods do tráfego.
+8. A redução da capacidade de atendimento resultou em erros 502/504 e indisponibilidade parcial.
+
 ### (b) 3 ações agora, em ordem
-1.
-2.
-3.
+
+1. Conter o escalonamento horizontal: limitar temporariamente o HPA a três réplicas, reduzindo a pressão sobre o PostgreSQL e evitando que novas instâncias agravem o esgotamento das conexões.
+2. Realizar o rollback da aplicação: recuperar a última imagem estável anterior ao PR #311 e realizar um novo deploy, eliminando a causa raiz do incidente. Como a imagem utiliza a tag latest, seria necessário identificar a versão anterior pelo seu digest, garantindo que a imagem correta seja restaurada.
+3. Monitorar e validar a recuperação: acompanhar o consumo de memória e CPU, a quantidade de conexões com o banco, as reinicializações dos containers e a taxa de erros HTTP, além de validar o funcionamento da listagem de comunicações antes de restabelecer o escalonamento automático.
+
+Observação: a limitação a três réplicas é uma medida emergencial baseada na capacidade atual do banco, não uma solução definitiva.
 
 ### (c) Mudanças nos manifests
-```yaml
+
+### Deployment — `deployment.yaml`
+
+```diff
+ spec:
+-  replicas: 3
++  strategy:
++    type: RollingUpdate
++    rollingUpdate:
++      maxSurge: 1
++      maxUnavailable: 0
+
+-          image: registry.exemplo.com/comunicacoes/api:latest
+-          imagePullPolicy: Always
++          image: registry.exemplo.com/comunicacoes/api@sha256:<digest>
++          imagePullPolicy: IfNotPresent
+
+           env:
+             - name: DATABASE_URL
+-              value: "postgresql://app:S3nh4Forte!@postgres.interno:5432/app?connection_limit=20"
++              valueFrom:
++                secretKeyRef:
++                  name: api-comunicacoes-secret
++                  key: database-url
+             - name: NODE_OPTIONS
+-              value: "--max-old-space-size=1024"
++              value: "--max-old-space-size=256"
+
+           resources:
+             requests:
+               cpu: 200m
+-              memory: 256Mi
++              memory: 512Mi
+             limits:
+               cpu: "1"
+-              memory: 256Mi
++              memory: 512Mi
+
++          startupProbe:
++            httpGet:
++              path: /health/live
++              port: 3000
++            periodSeconds: 5
++            timeoutSeconds: 2
++            failureThreshold: 30
+
+           livenessProbe:
+             httpGet:
+-              path: /health
++              path: /health/live
+               port: 3000
+             periodSeconds: 10
+-            timeoutSeconds: 1
++            timeoutSeconds: 2
+             failureThreshold: 3
+
+           readinessProbe:
+             httpGet:
+-              path: /health
++              path: /health/ready
+               port: 3000
+             periodSeconds: 10
+-            timeoutSeconds: 1
++            timeoutSeconds: 3
++            failureThreshold: 3
 ```
 
+### Horizontal Pod Autoscaler — `hpa.yaml`
+
+```diff
+   minReplicas: 3
+   maxReplicas: 10
++  behavior:
++    scaleUp:
++      stabilizationWindowSeconds: 60
++      policies:
++        - type: Pods
++          value: 2
++          periodSeconds: 60
++    scaleDown:
++      stabilizationWindowSeconds: 300
++      policies:
++        - type: Percent
++          value: 25
++          periodSeconds: 60
+   metrics:
+     - type: Resource
+       resource:
+         name: cpu
+         target:
+           type: Utilization
+           averageUtilization: 60
+```
+
+**Observações:** o Secret deverá armazenar a URL de conexão com
+`connection_limit=5`, o digest deverá corresponder à imagem publicada
+e os novos endpoints de saúde deverão ser implementados na aplicação.
+
+Os valores propostos deverão ser validados através de testes de carga.
+As alterações nos manifests não substituem a necessidade de corrigir
+o crescimento ilimitado do cache no código da aplicação.
+
 ### (d) Por que homolog não pegou, e o que muda no processo
+O ambiente de homologação é diferente do ambiente de produção, provavelmente com um volume significativamente menor de comunicações, além de uma quantidade inferior de acessos e processamento (mesmo que 2000 comunicações ainda sejam uma quantia bem considerável). Somado à ausência de testes de carga e às diferenças nas configurações de infraestrutura, como a utilização de apenas uma réplica, o ambiente permitiu validar o funcionamento da aplicação, mas não seu comportamento sob as condições reais de produção com quantidades semelhantes de processamento e consumo de memória. Dessa forma, problemas como o crescimento excessivo do cache, o escalonamento horizontal e o esgotamento das conexões com o banco de dados não foram identificados.
+
+Para evitar novos incidentes, adotaria configurações de infraestrutura e uma massa de dados em homologação mais próximas às de produção. Considerando que o volume de acessos em homologação naturalmente é inferior, incluiria testes de carga no processo de validação dos deploys, simulando as condições de utilização de produção e avaliando o comportamento da aplicação, o consumo de recursos e o escalonamento automático antes da publicação de uma nova versão.
 
 ### (e) Mensagem para o CS · até 5 linhas, sem jargão
+"Bom dia!
+Identificamos uma instabilidade na consulta de comunicações após a atualização de sexta-feira.
+O aumento de acessos nesta manhã agravou o problema, causando falhas e lentidão para alguns clientes.
+Estamos trabalhando para restaurar a versão anterior e normalizar o atendimento.
+Enviaremos uma nova atualização assim que confirmarmos a recuperação do serviço."
 
 ## P4 — Code review do PR #142 · 
 
