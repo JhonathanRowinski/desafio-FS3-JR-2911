@@ -23,7 +23,7 @@
 
 Resumidamente, o legado apresenta falta de padronização e inconsistências em diversos campos. Por isso priorizei a formatação e a validação dos dados buscando preservar o máximo possível das informações.
 Quando não foi possível validar algum dado obrigatório, rejeitei o registro e documentei o motivo. Já nos campos opcionais, mantive o negócio na migração atribuindo `NULL` ao campo inválido e registrando um aviso.
-Também optei por manter os negócios mesmo quando havia repetição de CPF, processo ou tribunal, sem descartar transações por esse motivo. Entendi que o objetivo da tarefa era migrar os dados e não tentar determinar nesse momento se as repetições eram indevidas. Elas podem ter alguma justificativa no contexto do sistema legado e merecem uma análise posterior. Além disso, a repetição de negócios não gera conflito nessa estrutura do banco de dados. Assim, apenas clientes e processos são cadastrados uma única vez, enquanto cada transação válida gera seu próprio negócio.
+Também optei por manter os negócios mesmo quando havia repetição de CPF, processo e tribunal, sem descartar transações por esse motivo. Entendi que o objetivo da tarefa era migrar os dados e não tentar determinar nesse momento se as repetições eram indevidas. Elas podem ter alguma justificativa no contexto do sistema legado e merecem uma análise posterior. Além disso, a repetição de negócios não gera conflito nessa estrutura do banco de dados. Assim, apenas clientes e processos são cadastrados uma única vez, enquanto cada transação válida gera seu próprio negócio.
 
 
 ### (b) Código
@@ -406,11 +406,13 @@ As alterações nos manifests não substituem a necessidade de corrigir
 o crescimento ilimitado do cache no código da aplicação.
 
 ### (d) Por que homolog não pegou, e o que muda no processo
+
 O ambiente de homologação é diferente do ambiente de produção, provavelmente com um volume significativamente menor de comunicações, além de uma quantidade inferior de acessos e processamento (mesmo que 2000 comunicações ainda sejam uma quantia bem considerável). Somado à ausência de testes de carga e às diferenças nas configurações de infraestrutura, como a utilização de apenas uma réplica, o ambiente permitiu validar o funcionamento da aplicação, mas não seu comportamento sob as condições reais de produção com quantidades semelhantes de processamento e consumo de memória. Dessa forma, problemas como o crescimento excessivo do cache, o escalonamento horizontal e o esgotamento das conexões com o banco de dados não foram identificados.
 
 Para evitar novos incidentes, adotaria configurações de infraestrutura e uma massa de dados em homologação mais próximas às de produção. Considerando que o volume de acessos em homologação naturalmente é inferior, incluiria testes de carga no processo de validação dos deploys, simulando as condições de utilização de produção e avaliando o comportamento da aplicação, o consumo de recursos e o escalonamento automático antes da publicação de uma nova versão.
 
 ### (e) Mensagem para o CS · até 5 linhas, sem jargão
+
 "Bom dia!
 Identificamos uma instabilidade na consulta de comunicações após a atualização de sexta-feira.
 O aumento de acessos nesta manhã agravou o problema, causando falhas e lentidão para alguns clientes.
@@ -421,12 +423,32 @@ Enviaremos uma nova atualização assim que confirmarmos a recuperação do serv
 
 | # | Arquivo:linha | Severidade | Comentário |
 |---|---|---|---|
+| 1 | `src/clientes/clientes-comunicacoes.service.ts:10-15` | Bloqueante | **SQL Injection:** O CPF é interpolado diretamente na consulta executada com `$queryRawUnsafe`, permitindo uma possível manipulação da instrução SQL. Utilizar os métodos de consulta do Prisma ou consultas parametrizadas com `$queryRaw`. |
+| 2 | `src/clientes/clientes-comunicacoes.controller.ts:6-8` | Bloqueante | **Ausência de autenticação e autorização:** O controller não utiliza explicitamente o `JwtAuthGuard`, diferentemente do controller de comunicações. Garantir a autenticação e a autorização dos usuários, restringindo o acesso às informações dos clientes conforme suas permissões. |
+| 3 | `src/clientes/clientes-comunicacoes.controller.ts:16` | Bloqueante | **Exposição de informações sensíveis nos logs:** O registro do CPF e de todos os headers da requisição pode expor dados pessoais, tokens de autenticação e cookies. Remover essas informações dos logs, mantendo apenas os dados necessários para rastreabilidade e monitoramento. |
+| 4 | `src/clientes/clientes-comunicacoes.controller.ts:15,23-25` | Bloqueante | **Ausência de tipagem e validação dos parâmetros:** O CPF é recebido como `any` e os parâmetros não possuem validação. A ausência do CPF pode fazer com que o Prisma ignore o filtro, dependendo de sua configuração. Criar DTOs devidamente tipados, validar a obrigatoriedade, o formato e se os parâmetros são consistentes. |
+| 5 | `src/clientes/clientes-comunicacoes.service.ts:10-22` | Importante | **Consultas ineficientes e ausência de paginação:** É realizada uma consulta adicional para cada comunicação encontrada. Além disso, a ausência de paginação pode comprometer o desempenho. Utilizar os recursos de consulta relacional do Prisma, implementar paginação e retornar apenas os campos necessários. A consulta pode ser otimizada e realizada uma unica vez. |
+| 6 | `src/clientes/clientes-comunicacoes.service.ts:25-27` | Importante | **Tratamento inadequado de exceções:** O bloco `catch` retorna uma lista vazia para qualquer exceção, impossibilitando a diferenciação entre uma busca sem resultados e uma falha na aplicação. Utilizar o mecanismo de tratamento de exceções do projeto, garantindo o registro adequado dos erros e o retorno do status HTTP correspondente. |
+| 7 | `src/clientes/clientes-comunicacoes.service.ts:34-41` | Importante | **Resultados incompletos na consulta por período:** O limite fixo de 100 registros pode gerar relatórios incompletos. Além disso, quando a data final é informada sem horário, as comunicações disponibilizadas ao longo do último dia podem ser desconsideradas. Implementar paginação com ordenação determinística e ajustar o intervalo de datas considerando o fuso horário da regra de negócio. |
+| 8 | `prisma/schema.prisma:17` | Importante | **Alteração do banco de dados sem migration e índice:** A coluna CPF foi adicionada sem uma migration correspondente no PR e sem um índice que auxilie as consultas. Avaliar a possibilidade de adicionar a migration e um índice composto por CPF e identificador da comunicação. Definir uma estratégia para preenchimento do campo CPF nos registros existentes. |
 
-**Decisão:** <!-- aprovar / pedir mudanças -->
+**Decisão:**
+
+❌ **Pedir mudanças**
 
 **Feedback para quem abriu o PR (2–3 linhas):**
 
+A implementação está bem direcionada à necessidade apresentada, mas precisamos ajustar alguns pontos de segurança, desempenho e confiabilidade.
+O uso de IA é válido como apoio ao desenvolvimento, sendo importante revisar o código gerado e garantir sua aderência aos padrões do projeto.
+Após esses ajustes e a inclusão de testes automatizados, podemos seguir com uma nova revisão. 😉
+
 ## P5 — Integração externa instável ·  até 150 palavras
+
+Inicialmente, seria necessário rever a janela de execução do job, pois, se o job consulta um processo por vez, considerando o limite de 100 requisições por minuto, seria possível consultar apenas 6.000 processos por hora. Avaliaria a possibilidade de realizar consultas em lote, caso o fornecedor ofereça esse recurso.
+
+Utilizaria uma fila persistente para distribuir as consultas, com controle de concorrência e Rate Limiting para respeitar o limite do fornecedor. Em caso de falhas temporárias, realizaria novas tentativas com intervalos progressivos. Cada mensagem seria confirmada somente após a atualização dos dados no banco, permitindo retomar o processamento sem reiniciar toda a operação.
+
+Para os webhooks, utilizaria o identificador único do evento para evitar duplicidades e a versão ou data de ocorrência para identificar eventos antigos. Tanto nos webhooks quanto nas consultas do job, a atualização seria realizada de forma atômica, garantindo que informações antigas não sobrescrevam dados mais recentes.
 
 ## P6 — Consulta lenta · até 150 palavras + SQL
 
