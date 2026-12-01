@@ -430,7 +430,84 @@ Enviaremos uma nova atualização assim que confirmarmos a recuperação do serv
 
 ## P6 — Consulta lenta · até 150 palavras + SQL
 
+A consulta A realiza uma varredura completa da tabela devido à aplicação de uma expressão regular sobre a coluna numero_processo, impedindo o aproveitamento direto do índice existente. A solução consiste em aplicar a expressão regular sobre o parâmetro recebido, em vez de aplicá-la sobre os registros da tabela, gerando uma segunda representação do número do processo com a máscara padrão do CNJ.
+
+A consulta B realiza uma varredura completa seguida de uma ordenação em disco. A solução consiste na criação de um índice composto sobre a data de disponibilização e o ID, juntamente com uma subconsulta responsável pela paginação e um `INNER JOIN` para recuperar somente os registros selecionados.
+
+A consulta C realiza contagens custosas e utiliza uma condição com `OR`. A solução utiliza `CASE` para separar os cenários de contagem e reaproveita a estratégia da consulta A.
+
+Validaria as melhorias utilizando `EXPLAIN (ANALYZE, BUFFERS)`, comparando os planos de execução, tempos de resposta, utilização de índices e operações de leitura em disco.
+
+### Consulta A — Busca por número do processo
+
 ```sql
+SELECT c.id, c.numero_processo, c.data_disponibilizacao,
+       c.tipo, c.conteudo
+FROM comunicacao c
+WHERE c.numero_processo IN (
+    $1,
+    regexp_replace(
+        $1,
+        '^(\d{7})(\d{2})(\d{4})(\d)(\d{2})(\d{4})$',
+        '\1-\2.\3.\4.\5.\6'
+    )
+)
+ORDER BY c.data_disponibilizacao DESC
+LIMIT 20 OFFSET 0;
+```
+
+### Consulta B — Listagem sem filtro
+
+**Criação do índice composto:**
+
+```sql
+CREATE INDEX CONCURRENTLY comunicacao_data_id_idx
+ON comunicacao (
+    data_disponibilizacao DESC,
+    id DESC
+);
+```
+
+**Nova consulta:**
+
+```sql
+SELECT c.id, c.numero_processo, c.data_disponibilizacao,
+       c.tipo, c.conteudo
+FROM comunicacao c
+INNER JOIN (
+    SELECT id, data_disponibilizacao
+    FROM comunicacao
+    ORDER BY data_disponibilizacao DESC, id DESC
+    LIMIT 20 OFFSET 40000
+) p ON c.id = p.id
+ORDER BY c.data_disponibilizacao DESC, c.id DESC;
+```
+
+### Consulta C — Total para paginação
+
+```sql
+SELECT CASE
+    WHEN $1::text IS NULL THEN (
+        SELECT count(*)
+        FROM comunicacao
+    )
+    ELSE (
+        SELECT count(*)
+        FROM comunicacao c
+        WHERE c.numero_processo IN (
+            $1,
+            regexp_replace(
+                $1,
+                '^(\d{7})(\d{2})(\d{4})(\d)(\d{2})(\d{4})$',
+                '\1-\2.\3.\4.\5.\6'
+            )
+        )
+    )
+END AS total;
 ```
 
 ## P7 — Dados sensíveis e IA ·  até 150 palavras
+
+Não recorreria necessariamente à IA para solucionar esse problema, pois acredito que nem todos os problemas do dia a dia exigem a utilização de agentes para serem solucionados. Inicialmente, buscaria alternativas de diagnóstico junto ao time, investigando a causa do erro.
+Caso a utilização da IA fosse relevante para explorar novas abordagens ou agilizar a análise, realizaria previamente a sanitização manual do log, removendo todos os dados pessoais, tokens JWT, chaves privadas e demais informações confidenciais. Esses valores poderiam ser substituídos por dados fictícios ou marcadores, preservando apenas o contexto técnico necessário para a análise.
+Não utilizaria IA caso não fosse possível garantir a remoção das informações confidenciais ou quando seu uso contrariasse as políticas de segurança da instituição.
