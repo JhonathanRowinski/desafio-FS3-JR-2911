@@ -1,0 +1,34 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Court {
+  acronym       String          @id @db.VarChar(10)
+  name          String?         @db.VarChar(150)
+  communications Communication[]
+}
+
+model Communication {
+  id                Int      @id
+  availableAt       DateTime @db.Date
+  courtAcronym      String   @db.VarChar(10)
+  processNumber     String   @db.VarChar(20)
+  type              String?  @db.VarChar(100)
+  courtUnitName     String?  @db.VarChar(255)
+  content           String?  @db.VarChar(2000)
+  className         String?  @db.VarChar(255)
+  channelCode       String?  @db.VarChar(10)
+  channelName       String?  @db.VarChar(255)
+  recipients        Json?    @db.JsonB
+  recipientLawyers  Json?    @db.JsonB
+  court             Court    @relation(fields: [courtAcronym], references: [acronym], onDelete: Cascade)
+
+  @@index([processNumber])
+  @@index([courtAcronym])
+  @@index([availableAt])
+}
