@@ -62,11 +62,224 @@ Eu começaria realizando um backup consistente da base de produção e restauran
 
 ### (a) Causa de cada sintoma (aponte as linhas)
 
+### Sintoma 1 — Depois da manutenção do RabbitMQ, a fila só cresce
+
+**Causa: ausência de reconexão automática.**
+
+**Linhas 11 e 12:**
+
+```typescript
+const conexao = await amqp.connect(process.env.RABBITMQ_URL!);
+conexao.on('close', () => console.warn('[rabbitmq] conexão fechada'));
+```
+
+A conexão com o RabbitMQ é estabelecida apenas uma vez. O listener do evento `close` apenas registra a desconexão no console, sem executar nenhuma tentativa de reconexão.
+
+**Linhas 14 a 17:**
+
+```typescript
+const canal = await conexao.createChannel();
+await canal.prefetch(500); // aumentado para dar vazão no pico da manhã
+
+await canal.consume(FILA, async (msg) => {
+```
+
+O canal e o consumer estão vinculados à conexão estabelecida anteriormente. Quando o RabbitMQ é reiniciado, esses recursos são encerrados e não são recriados automaticamente pela implementação atual.
+
+**Linha 39:**
+
+```typescript
+setInterval(() => console.log('[worker] vivo'), 30_000);
+```
+
+O `setInterval()` mantém o event loop do Node.js ativo mesmo após a perda da conexão. Além disso, o log é emitido independentemente do estado operacional do consumer.
+
+Isso explica por que os pods permanecem com o status `Running` e continuam emitindo logs, enquanto a fila acumula mensagens e apresenta zero consumers ativos.
+
+**Solução:** implementar uma estratégia de reconexão automática que restabeleça a conexão, recrie o canal, reaplique suas configurações e registre novamente o consumer.
+
+### Sintoma 2 — Comunicações duplicadas
+
+**Causa: condição de corrida e ausência de uma restrição de unicidade no banco de dados.**
+
+**Linhas 22 a 30:**
+
+```typescript
+const existente = await prisma.comunicacao.findFirst({
+  where: { idExterno: evento.idExterno },
+});
+if (existente) {
+  canal.ack(msg);
+  return;
+}
+
+await prisma.comunicacao.create({ data: mapearComunicacao(evento) });
+```
+
+O código realiza uma consulta para verificar se a comunicação já existe e, caso não exista, realiza sua inserção. Entretanto, essas operações são independentes, permitindo uma condição de corrida (*race condition*).
+
+Como existem quatro réplicas do worker e o publisher utiliza uma estratégia de entrega *at-least-once*, duas réplicas podem receber a mesma comunicação simultaneamente.
+
+Nesse cenário:
+
+1. O worker A consulta o banco e não encontra a comunicação.
+2. O worker B consulta o banco e também não encontra a comunicação.
+3. O worker A realiza a inserção.
+4. O worker B realiza outra inserção com o mesmo `idExterno`.
+
+Como a coluna `id_externo` possui apenas um índice convencional, e não uma restrição `UNIQUE`, o banco de dados permite ambas as inserções.
+
+**Solução:** adicionar uma restrição UNIQUE à coluna id_externo e substituir as operações findFirst() e create() pelo método createMany() com skipDuplicates: true. Dessa forma, o próprio banco de dados garante a unicidade das comunicações, tratando conflitos de forma atômica e assegurando a idempotência da persistência, mesmo com múltiplas réplicas operando simultaneamente.
+
+### Sintoma 3 — A DLQ está sempre vazia, embora o log mostre erros
+
+**Causa 1: routing key incorreta.**
+
+**Linha 8:**
+
+```typescript
+const DLQ_ROUTING_KEY = 'comunicacao.capturada.dql';
+```
+
+A routing key definida no código possui um erro de digitação: termina em `dql`, enquanto o binding configurado no RabbitMQ termina em `dlq`.
+
+| Origem              | Routing key                 |
+| ------------------- | --------------------------- |
+| Consumer            | `comunicacao.capturada.dql` |
+| Binding do RabbitMQ | `comunicacao.capturada.dlq` |
+
+Consequentemente, as mensagens publicadas utilizando essa routing key não encontram uma fila de destino compatível, o que explica a DLQ vazia e o indicador `Publish (unroutable, dropped)` apresentado no RabbitMQ.
+
+**Causa 2: ausência de confirmação da publicação.**
+
+**Linha 14:**
+
+```typescript
+const canal = await conexao.createChannel();
+```
+
+O código utiliza um canal convencional, que não fornece confirmações de publicação (*publisher confirms*).
+
+**Linhas 32 a 36:**
+
+```typescript
+} catch (erro) {
+  console.error('[consumer] erro ao processar, enviando para a DLQ', erro);
+  canal.publish(EXCHANGE, DLQ_ROUTING_KEY, msg.content);
+  canal.ack(msg);
+}
+```
+
+Na linha 34, a mensagem é publicada sem aguardar uma confirmação do RabbitMQ. Na linha 35, o `ack` é executado imediatamente, autorizando a remoção da mensagem original da fila.
+
+Caso a publicação falhe, a mensagem original poderá ser removida sem que tenha sido encaminhada à DLQ, ocasionando perda de dados.
+
+**Causa 3: ausência de verificação do roteamento.**
+
+**Linha 34:**
+
+```typescript
+canal.publish(EXCHANGE, DLQ_ROUTING_KEY, msg.content);
+```
+
+A publicação não utiliza a opção `mandatory: true` nem possui tratamento para o evento `return`. Dessa forma, mensagens que não encontram uma fila de destino podem ser descartadas sem que o consumer seja notificado dessa falha.
+
+Mesmo utilizando um canal com confirmação de publicação, é necessário verificar o roteamento, pois o RabbitMQ pode confirmar uma publicação que não foi encaminhada a nenhuma fila.
+
+## 2. Problemas adicionais identificados
+
+### 2.1. Prefetch elevado
+
+**Linha 15:**
+
+```typescript
+await canal.prefetch(500); // aumentado para dar vazão no pico da manhã
+```
+
+O `prefetch` determina a quantidade máxima de mensagens entregues ao consumer que podem permanecer sem confirmação.
+
+Com quatro réplicas e um `prefetch` de 500, o sistema pode manter até 2.000 mensagens não confirmadas simultaneamente.
+
+Como o callback do consumer é assíncrono, várias mensagens podem ser processadas concorrentemente, aumentando o consumo de memória e a demanda sobre o pool de conexões do banco de dados.
+
+**Solução:** reduzir o `prefetch`. Ajustar o valor com base em testes de carga e métricas de desempenho.
+
+
 ### (b) Trecho corrigido · até 40 linhas
+
+Um trecho do código aplicando algumas das correções mencionadas. Tentei ao máximo atender o limite de 40 linhas. Não foquei em adicionar tratativas de erro e de observabilidade, foquei apenas em corrigir a lógica da solução dentro do limite.
+
 ```ts
+
+const DLQ = 'comunicacoes.capturadas.dlq';
+
+async function main() {
+  while (true) {
+    let connection: amqp.ChannelModel | undefined;
+
+    try {
+      connection = await amqp.connect(process.env.RABBITMQ_URL!);
+      connection.on('error', console.error);
+
+      const connectionClosed = new Promise<void>(resolve => {
+        connection!.once('close', () => {
+          console.warn('[rabbitmq] Connection closed.');
+          resolve();
+        });
+      });
+
+      const channel = await connection.createConfirmChannel();
+
+      channel.on('error', console.error);
+      channel.once('close', () => {
+        void connection?.close().catch(() => {});
+      });
+
+      await channel.assertQueue(DLQ, { durable: true });
+      await channel.prefetch(20);
+
+      await channel.consume(QUEUE, async (message) => {
+        if (!message) {
+          void channel.close().catch(() => {});
+          return;
+        }
+
+        try {
+          const event = JSON.parse(message.content.toString());
+
+          await prisma.comunicacao.createMany({
+            data: mapearComunicacao(event),
+            skipDuplicates: true,
+          });
+
+          channel.ack(message);
+        } catch {
+          channel.sendToQueue(DLQ, message.content, { persistent: true },
+            error => error 
+            ? channel.nack(message, false, true)
+            : channel.ack(message));
+        }
+      });
+
+      await connectionClosed;
+    } catch (error) {
+      console.error('[rabbitmq] Error:', error);
+    } finally {
+      await connection?.close().catch(() => {});
+    }
+
+    await new Promise(resolve => setTimeout(resolve, 3000));
+  }
+}
+
 ```
 
 ### (c) Como garantir gravação única
+
+Para garantir que cada comunicação seja gravada uma única vez, eu adotaria uma estratégia de processamento idempotente, utilizando o campo idExterno como identificador único da comunicação.
+Adicionaria uma restrição UNIQUE à coluna id_externo e utilizaria o método createMany() com a opção skipDuplicates: true. Assim, mesmo que várias réplicas tentem inserir a mesma comunicação simultaneamente, o próprio banco de dados garantirá que apenas uma inserção seja realizada.
+Também manteria o ack somente após a conclusão bem-sucedida da operação no banco de dados. Dessa forma, caso uma comunicação seja gravada e ocorra uma falha antes da confirmação da mensagem, ela poderá ser entregue novamente sem gerar um registro duplicado.
+Com essa abordagem, não preciso garantir que cada mensagem seja entregue ou processada uma única vez, mas sim que seu processamento, independentemente da quantidade de reentregas, resulte em um único registro no banco de dados.
 
 ## P3 — Kubernetes · 
 
