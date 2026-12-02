@@ -1,72 +1,61 @@
+import {
+  ConflictException,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { DuplicateEmailException } from '../../../common/exceptions/duplicate-email.exception';
 import { PrismaService } from '../../../infra/database/prisma.service';
-import { CreateUserModel } from '../models/create-user.model';
+import { UserModel } from '../models/user.model';
 import { PrismaUserRepository } from './prisma-user.repository';
 
 /**
- * Verifies the Prisma-backed user repository independently of
- * the database connection and Prisma query execution.
- *
- * Covers user lookup, persistence, field selection, result mapping,
- * duplicate email handling, and propagation of persistence errors.
+ * Verifies user lookup, persistence, field selection, model mapping,
+ * and exception handling independently of the database connection.
  */
 describe('PrismaUserRepository', () => {
   /** User repository implementation under test. */
   let repository: PrismaUserRepository;
-
   /** Mocked Prisma service used to isolate database operations. */
   let prismaService: PrismaService;
-
-  /** Mocked Prisma operation used to retrieve users by unique fields. */
+  /** Mocked Prisma operation used to retrieve users. */
   let findUnique: jest.Mock;
-
-  /** Mocked Prisma operation used to persist new users. */
+  /** Mocked Prisma operation used to persist users. */
   let create: jest.Mock;
 
   /**
    * Initializes the repository with isolated Prisma operations
-   * before each test, preventing shared mock state between scenarios.
+   * before each test to ensure independent execution.
    */
   beforeEach(() => {
     findUnique = jest.fn();
     create = jest.fn();
-
     prismaService = {
       user: {
         findUnique,
         create,
       },
     } as unknown as PrismaService;
-
     repository = new PrismaUserRepository(prismaService);
   });
 
-  /** Verifies user lookup, field selection, and result mapping. */
+  /** Verifies user lookup, field selection, and model mapping. */
   describe('findByEmail', () => {
     it('finds a user by email and selects only authentication fields', async () => {
       findUnique.mockResolvedValue({
-        id: 3,
         name: 'Maria',
         email: 'maria@example.com',
         passwordHash: 'hash',
       });
-
-      await expect(
-        repository.findByEmail('maria@example.com'),
-      ).resolves.toEqual({
-        id: 3,
-        name: 'Maria',
-        email: 'maria@example.com',
-        passwordHash: 'hash',
-      });
-
+      const result = await repository.findByEmail('maria@example.com');
+      expect(result).toBeInstanceOf(UserModel);
+      expect(result).toEqual(
+        new UserModel('Maria', 'maria@example.com', 'hash'),
+      );
+      expect(result).not.toHaveProperty('id');
       expect(findUnique).toHaveBeenCalledWith({
         where: {
           email: 'maria@example.com',
         },
         select: {
-          id: true,
           name: true,
           email: true,
           passwordHash: true,
@@ -76,41 +65,34 @@ describe('PrismaUserRepository', () => {
 
     it('returns null when the email does not exist', async () => {
       findUnique.mockResolvedValue(null);
-
       await expect(
         repository.findByEmail('missing@example.com'),
       ).resolves.toBeNull();
     });
 
-    it('propagates unexpected user lookup errors', async () => {
+    it('translates lookup errors into an internal server exception', async () => {
       const error = new Error('Database unavailable');
-
       findUnique.mockRejectedValue(error);
-
-      await expect(
-        repository.findByEmail('maria@example.com'),
-      ).rejects.toBe(error);
+      const result = repository.findByEmail('maria@example.com');
+      await expect(result).rejects.toBeInstanceOf(
+        InternalServerErrorException,
+      );
+      await expect(result).rejects.toMatchObject({
+        response: {
+          message: 'Não foi possível consultar o usuário.',
+          detail: 'Tente novamente mais tarde.',
+        },
+        cause: error,
+      });
     });
   });
 
-  /** Verifies user persistence and database error translation. */
+  /** Verifies user persistence and database exception handling. */
   describe('create', () => {
-    it('creates a user with only the supplied hash and selects the generated identifier', async () => {
+    it('persists a user with the supplied password hash without returning a model', async () => {
       create.mockResolvedValue({ id: 8 });
-
-      const model = new CreateUserModel(
-        'Maria',
-        'maria@example.com',
-        'argon-hash',
-      );
-
-      await expect(repository.create(model)).resolves.toEqual({
-        id: 8,
-        name: 'Maria',
-        email: 'maria@example.com',
-        passwordHash: 'argon-hash',
-      });
-
+      const model = new UserModel('Maria', 'maria@example.com', 'argon-hash');
+      await expect(repository.create(model)).resolves.toBeUndefined();
       expect(create).toHaveBeenCalledWith({
         data: {
           name: 'Maria',
@@ -123,9 +105,9 @@ describe('PrismaUserRepository', () => {
       });
     });
 
-    it('translates an email P2002 into DuplicateEmailException', async () => {
+    it('translates a unique constraint violation into a conflict exception', async () => {
       const error = new Prisma.PrismaClientKnownRequestError(
-        'Unique conflict',
+        'Unique constraint violation',
         {
           code: 'P2002',
           clientVersion: '6.19.3',
@@ -134,44 +116,19 @@ describe('PrismaUserRepository', () => {
           },
         },
       );
-
       create.mockRejectedValue(error);
-
-      const model = new CreateUserModel(
-        'Maria',
-        'maria@example.com',
-        'hash',
-      );
-
-      await expect(repository.create(model)).rejects.toBeInstanceOf(
-        DuplicateEmailException,
-      );
-    });
-
-    it('propagates unique constraint violations unrelated to email', async () => {
-      const error = new Prisma.PrismaClientKnownRequestError(
-        'Other unique conflict',
-        {
-          code: 'P2002',
-          clientVersion: '6.19.3',
-          meta: {
-            target: ['name'],
-          },
+      const model = new UserModel('Maria', 'maria@example.com', 'hash');
+      const result = repository.create(model);
+      await expect(result).rejects.toBeInstanceOf(ConflictException);
+      await expect(result).rejects.toMatchObject({
+        response: {
+          message: 'Usuário já cadastrado.',
+          detail: 'Já existe uma conta associada ao e-mail informado. Utilize outro e-mail ou realize o login.',
         },
-      );
-
-      create.mockRejectedValue(error);
-
-      const model = new CreateUserModel(
-        'Maria',
-        'maria@example.com',
-        'hash',
-      );
-
-      await expect(repository.create(model)).rejects.toBe(error);
+      });
     });
 
-    it('propagates Prisma errors unrelated to unique constraint violations', async () => {
+    it('translates other Prisma errors into an internal server exception', async () => {
       const error = new Prisma.PrismaClientKnownRequestError(
         'Foreign key constraint violation',
         {
@@ -179,30 +136,36 @@ describe('PrismaUserRepository', () => {
           clientVersion: '6.19.3',
         },
       );
-
       create.mockRejectedValue(error);
-
-      const model = new CreateUserModel(
-        'Maria',
-        'maria@example.com',
-        'hash',
+      const model = new UserModel('Maria', 'maria@example.com', 'hash');
+      const result = repository.create(model);
+      await expect(result).rejects.toBeInstanceOf(
+        InternalServerErrorException,
       );
-
-      await expect(repository.create(model)).rejects.toBe(error);
+      await expect(result).rejects.toMatchObject({
+        response: {
+          message: 'Não foi possível cadastrar o usuário.',
+          detail: 'Tente novamente mais tarde.',
+        },
+        cause: error,
+      });
     });
 
-    it('propagates unexpected persistence errors', async () => {
+    it('translates unexpected persistence errors into an internal server exception', async () => {
       const error = new Error('Database unavailable');
-
       create.mockRejectedValue(error);
-
-      const model = new CreateUserModel(
-        'Maria',
-        'maria@example.com',
-        'hash',
+      const model = new UserModel('Maria', 'maria@example.com', 'hash');
+      const result = repository.create(model);
+      await expect(result).rejects.toBeInstanceOf(
+        InternalServerErrorException,
       );
-
-      await expect(repository.create(model)).rejects.toBe(error);
+      await expect(result).rejects.toMatchObject({
+        response: {
+          message: 'Não foi possível cadastrar o usuário.',
+          detail: 'Tente novamente mais tarde.',
+        },
+        cause: error,
+      });
     });
   });
 });

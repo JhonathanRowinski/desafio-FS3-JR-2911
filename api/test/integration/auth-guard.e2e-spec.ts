@@ -14,7 +14,7 @@ import {
  * Verifies the global JWT authentication guard through HTTP integration tests.
  *
  * Covers public route access, protected route authentication, authenticated
- * identity propagation, token expiration, and signature integrity using
+ * email propagation, token expiration, and signature integrity using
  * the initialized application and integration test database.
  */
 describe('global JWT guard', () => {
@@ -26,9 +26,6 @@ describe('global JWT guard', () => {
 
   /** Plain-text password used to authenticate the test user. */
   let password: string;
-
-  /** Database identifier used to verify authenticated identity propagation. */
-  let userId: number;
 
   /**
    * Initializes the test application and creates a dedicated user
@@ -46,7 +43,7 @@ describe('global JWT guard', () => {
 
     const passwordHash = await new Argon2PasswordHasher().hash(password);
 
-    const user = await context.prisma.user.create({
+    await context.prisma.user.create({
       data: {
         name: 'Guard Test User',
         email,
@@ -56,8 +53,6 @@ describe('global JWT guard', () => {
         id: true,
       },
     });
-
-    userId = user.id;
   });
 
   /**
@@ -76,7 +71,7 @@ describe('global JWT guard', () => {
       .expect(200, { access: 'public' });
   });
 
-  it('allows a protected route with a valid token and exposes its verified identity', async () => {
+  it('allows a protected route with a valid token and exposes its verified email', async () => {
     const login = await request(context!.app.getHttpServer())
       .post('/auth/login')
       .send({ email, password })
@@ -85,30 +80,40 @@ describe('global JWT guard', () => {
     await request(context!.app.getHttpServer())
       .get('/integration/protected')
       .set('Authorization', `Bearer ${login.body.accessToken}`)
-      .expect(200, { userId });
+      .expect(200, { email });
   });
 
   it('rejects a protected route without a token', async () => {
-    await request(context!.app.getHttpServer())
+    const response = await request(context!.app.getHttpServer())
       .get('/integration/protected')
       .expect(401);
+
+    expect(response.body).toEqual({
+      statusCode: 401,
+      message: 'Unauthorized',
+    });
   });
 
   it('rejects a cryptographically valid but expired token', async () => {
     const jwtService = context!.app.get(JwtService);
 
     const expiredToken = await jwtService.signAsync(
-      { sub: userId },
+      { sub: email },
       {
         algorithm: 'HS256',
         expiresIn: -1,
       },
     );
 
-    await request(context!.app.getHttpServer())
+    const response = await request(context!.app.getHttpServer())
       .get('/integration/protected')
       .set('Authorization', `Bearer ${expiredToken}`)
       .expect(401);
+
+    expect(response.body).toEqual({
+      statusCode: 401,
+      message: 'Unauthorized',
+    });
   });
 
   it('rejects a token with an altered signature', async () => {
@@ -128,9 +133,14 @@ describe('global JWT guard', () => {
     const alteredSignature = `${firstSignatureCharacter}${signature.slice(1)}`;
     const alteredToken = `${header}.${payload}.${alteredSignature}`;
 
-    await request(context!.app.getHttpServer())
+    const response = await request(context!.app.getHttpServer())
       .get('/integration/protected')
       .set('Authorization', `Bearer ${alteredToken}`)
       .expect(401);
+
+    expect(response.body).toEqual({
+      statusCode: 401,
+      message: 'Unauthorized',
+    });
   });
 });

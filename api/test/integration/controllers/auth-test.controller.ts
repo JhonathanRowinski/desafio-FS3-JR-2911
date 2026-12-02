@@ -8,8 +8,8 @@ import { Public } from '../../../src/common/decorators/public.decorator';
 interface TestAuthenticatedRequest {
   /** Verified user identity attached to the request by JwtAuthGuard. */
   user: {
-    /** User identifier extracted from the verified JWT subject claim. */
-    id: number;
+    /** User email extracted from the verified JWT subject claim. */
+    email: string;
   };
 }
 
@@ -40,10 +40,10 @@ export class AuthTestController {
    * and the propagation of the authenticated user identity.
    *
    * @param request HTTP request populated by the global JWT guard.
-   * @returns Response containing the verified user identifier.
+   * @returns Response containing the verified user email.
    */
   @Get('protected')
-  protectedRoute(@Req() request: TestAuthenticatedRequest): { userId: number } {
-    return { userId: request.user.id };
+  protectedRoute(@Req() request: TestAuthenticatedRequest): { email: string } {
+    return { email: request.user.email };
   }
 }

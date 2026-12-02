@@ -1,5 +1,6 @@
-import request from 'supertest';
 import { JwtService } from '@nestjs/jwt';
+import request from 'supertest';
+
 import { Argon2PasswordHasher } from '../../src/infra/security/argon2-password-hasher';
 import {
   closeIntegrationApp,
@@ -14,8 +15,8 @@ import {
  * of an access token issued by the authentication service.
  */
 interface VerifiedAccessToken {
-  /** Persisted user identifier associated with the authenticated identity. */
-  sub: number;
+  /** Normalized email address associated with the authenticated identity. */
+  sub: string;
 
   /** Token issuance timestamp in Unix seconds. */
   iat: number;
@@ -25,11 +26,8 @@ interface VerifiedAccessToken {
 }
 
 /**
- * Verifies the login endpoint through HTTP integration tests.
- *
- * Covers credential authentication, request validation, email normalization,
- * response contract, generic authentication errors, and the integrity
- * and lifetime of issued access tokens.
+ * Verifies credential authentication, request validation, email normalization,
+ * response contracts, and access token integrity through HTTP integration tests.
  */
 describe('POST /auth/login', () => {
   /** Application context shared throughout the test suite. */
@@ -38,20 +36,12 @@ describe('POST /auth/login', () => {
   /** Unique email address identifying the test user. */
   let email: string;
 
-  /** Plain-text password containing intentional surrounding whitespace. */
+  /** Original password containing intentional surrounding whitespace. */
   let password: string;
-
-  /** Persisted user identifier used to validate the JWT subject claim. */
-  let userId: number;
 
   /**
    * Initializes the test application and creates a dedicated user
-   * with hashed credentials for login scenarios.
-   *
-   * Preserves surrounding password whitespace to verify that authentication
-   * accepts the original password without unintended normalization.
-   *
-   * Registers the user email for cleanup after test execution.
+   * with hashed credentials for authentication scenarios.
    */
   beforeAll(async () => {
     context = await createIntegrationApp();
@@ -63,7 +53,7 @@ describe('POST /auth/login', () => {
 
     const passwordHash = await new Argon2PasswordHasher().hash(password);
 
-    const user = await context.prisma.user.create({
+    await context.prisma.user.create({
       data: {
         name: 'Login Test User',
         email,
@@ -73,8 +63,6 @@ describe('POST /auth/login', () => {
         id: true,
       },
     });
-
-    userId = user.id;
   });
 
   /**
@@ -91,6 +79,19 @@ describe('POST /auth/login', () => {
     const response = await request(context!.app.getHttpServer())
       .post('/auth/login')
       .send({ email, password })
+      .expect(200);
+
+    expect(response.body.name).toBe('Login Test User');
+    expect(typeof response.body.accessToken).toBe('string');
+  });
+
+  it('authenticates a user with an uppercase email address', async () => {
+    const response = await request(context!.app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: email.toUpperCase(),
+        password,
+      })
       .expect(200);
 
     expect(response.body.name).toBe('Login Test User');
@@ -114,21 +115,68 @@ describe('POST /auth/login', () => {
       })
       .expect(401);
 
-    const message =
-      'E-mail ou senha incorretos. Verifique os dados e tente novamente.';
+    const errorResponse = {
+      statusCode: 401,
+      message: 'E-mail ou senha incorretos.',
+      detail: 'Verifique os dados e tente novamente.',
+    };
 
-    expect(unknown.body.message).toBe(message);
-    expect(wrongPassword.body.message).toBe(message);
+    expect(unknown.body).toEqual(errorResponse);
+    expect(wrongPassword.body).toEqual(errorResponse);
   });
 
   it('rejects an invalid email format', async () => {
-    await request(context!.app.getHttpServer())
+    const response = await request(context!.app.getHttpServer())
       .post('/auth/login')
       .send({
         email: 'not-an-email',
         password,
       })
       .expect(400);
+
+    expect(response.body).toMatchObject({
+      statusCode: 400,
+      message: 'Dados inválidos.',
+    });
+
+    expect(response.body.detail).toEqual(
+      expect.arrayContaining(['email must be an email']),
+    );
+  });
+
+  it('rejects an email containing surrounding whitespace', async () => {
+    const response = await request(context!.app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email: ` ${email} `,
+        password,
+      })
+      .expect(400);
+
+    expect(response.body).toMatchObject({
+      statusCode: 400,
+      message: 'Dados inválidos.',
+    });
+
+    expect(response.body.detail).toEqual(
+      expect.arrayContaining(['email must be an email']),
+    );
+  });
+
+  it('rejects a password that differs from the original whitespace', async () => {
+    const response = await request(context!.app.getHttpServer())
+      .post('/auth/login')
+      .send({
+        email,
+        password: password.trim(),
+      })
+      .expect(401);
+
+    expect(response.body).toEqual({
+      statusCode: 401,
+      message: 'E-mail ou senha incorretos.',
+      detail: 'Verifique os dados e tente novamente.',
+    });
   });
 
   it.each(['email', 'password'])('rejects login without %s', async (field) => {
@@ -136,19 +184,20 @@ describe('POST /auth/login', () => {
 
     delete payload[field];
 
-    await request(context!.app.getHttpServer())
+    const response = await request(context!.app.getHttpServer())
       .post('/auth/login')
       .send(payload)
       .expect(400);
+
+    expect(response.body.statusCode).toBe(400);
+    expect(response.body.message).toBe('Dados inválidos.');
+    expect(Array.isArray(response.body.detail)).toBe(true);
   });
 
   it('returns exactly accessToken and name', async () => {
     const response = await request(context!.app.getHttpServer())
       .post('/auth/login')
-      .send({
-        email: ` ${email.toUpperCase()} `,
-        password,
-      })
+      .send({ email, password })
       .expect(200);
 
     expect(Object.keys(response.body).sort()).toEqual(['accessToken', 'name']);
@@ -168,14 +217,17 @@ describe('POST /auth/login', () => {
         algorithms: ['HS256'],
       }),
     ).resolves.toMatchObject({
-      sub: expect.any(Number),
+      sub: expect.any(String),
     });
   });
 
-  it('places the persisted user identifier in the subject claim', async () => {
+  it('places the normalized user email in the subject claim', async () => {
     const response = await request(context!.app.getHttpServer())
       .post('/auth/login')
-      .send({ email, password })
+      .send({
+        email: email.toUpperCase(),
+        password,
+      })
       .expect(200);
 
     const jwtService = context!.app.get(JwtService);
@@ -187,7 +239,7 @@ describe('POST /auth/login', () => {
       },
     );
 
-    expect(payload.sub).toBe(userId);
+    expect(payload.sub).toBe(email);
   });
 
   it('sets a token lifetime of exactly 3600 seconds', async () => {

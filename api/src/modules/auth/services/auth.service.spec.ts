@@ -1,8 +1,10 @@
-import { ConflictException, UnauthorizedException } from '@nestjs/common';
-import { DuplicateEmailException } from '../../../common/exceptions/duplicate-email.exception';
+import {
+  ConflictException,
+  InternalServerErrorException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { PasswordHasher } from '../../../infra/security/password-hasher';
 import { TokenGenerator } from '../../../infra/security/token-generator';
-import { CreateUserModel } from '../../users/models/create-user.model';
 import { UserModel } from '../../users/models/user.model';
 import { UserRepository } from '../../users/repositories/user.repository';
 import { LoginModel } from '../models/login.model';
@@ -11,32 +13,25 @@ import { RegisterModel } from '../models/register.model';
 import { AuthService } from './auth.service';
 
 /**
- * Verifies the authentication service independently of database persistence,
- * password hashing, and cryptographic token generation implementations.
- *
- * Covers user registration, credential authentication, data normalization,
- * password preservation, duplicate email handling, dependency failures,
- * and authentication response contracts.
+ * Verifies user registration and authentication rules independently
+ * of database persistence, password hashing, and token generation.
  */
 describe('AuthService', () => {
   /** Authentication service under test. */
   let service: AuthService;
 
-  /** Mocked repository used to simulate user lookup and persistence. */
+  /** Mocked repository responsible for user lookup and persistence. */
   let userRepository: jest.Mocked<UserRepository>;
 
-  /** Mocked password hasher used to simulate credential hashing and verification. */
+  /** Mocked component responsible for password hashing and verification. */
   let passwordHasher: jest.Mocked<PasswordHasher>;
 
-  /** Mocked token generator used to simulate access token issuance. */
+  /** Mocked component responsible for access token generation. */
   let tokenGenerator: jest.Mocked<TokenGenerator>;
 
   /**
-   * Initializes the authentication service with isolated dependencies
-   * and default successful registration and token generation behavior.
-   *
-   * Recreates all mocks before each test to prevent shared state
-   * and interactions between independent scenarios.
+   * Recreates the authentication service and its mocked dependencies
+   * before each test to ensure independent execution.
    */
   beforeEach(() => {
     userRepository = {
@@ -53,17 +48,11 @@ describe('AuthService', () => {
       generateAccessToken: jest.fn(),
     };
 
-    service = new AuthService(
-      userRepository,
-      passwordHasher,
-      tokenGenerator,
-    );
+    service = new AuthService(userRepository, passwordHasher, tokenGenerator);
 
     userRepository.findByEmail.mockResolvedValue(null);
 
-    userRepository.create.mockResolvedValue(
-      new UserModel(11, 'Maria', 'maria@example.com', ''),
-    );
+    userRepository.create.mockResolvedValue(undefined);
 
     passwordHasher.hash.mockResolvedValue('$argon2id$hash');
     tokenGenerator.generateAccessToken.mockResolvedValue('signed-token');
@@ -85,7 +74,7 @@ describe('AuthService', () => {
       );
 
       expect(userRepository.create).toHaveBeenCalledWith(
-        new CreateUserModel('Maria', 'maria@example.com', '$argon2id$hash'),
+        new UserModel('Maria', 'maria@example.com', '$argon2id$hash'),
       );
 
       expect(tokenGenerator.generateAccessToken).not.toHaveBeenCalled();
@@ -107,64 +96,84 @@ describe('AuthService', () => {
       expect(createdUser.passwordHash).toBe('$argon2id$hash');
       expect(createdUser).not.toHaveProperty('password');
 
-      expect(
-        passwordHasher.hash.mock.invocationCallOrder[0],
-      ).toBeLessThan(userRepository.create.mock.invocationCallOrder[0]);
+      expect(passwordHasher.hash.mock.invocationCallOrder[0]).toBeLessThan(
+        userRepository.create.mock.invocationCallOrder[0],
+      );
     });
 
     it('rejects an email that already exists before hashing or persistence', async () => {
       userRepository.findByEmail.mockResolvedValue(
-        new UserModel(4, 'Maria', 'maria@example.com', 'hash'),
+        new UserModel('Maria', 'maria@example.com', 'hash'),
       );
 
-      const model = new RegisterModel(
-        'Maria',
-        'maria@example.com',
-        'password',
-      );
+      const model = new RegisterModel('Maria', 'maria@example.com', 'password');
 
-      const duplicate = service.register(model);
+      const result = service.register(model);
 
-      await expect(duplicate).rejects.toBeInstanceOf(ConflictException);
-      await expect(duplicate).rejects.toThrow('Usuário já cadastrado.');
+      await expect(result).rejects.toBeInstanceOf(ConflictException);
+
+      await expect(result).rejects.toMatchObject({
+        response: {
+          message: 'Usuário já cadastrado.',
+          detail: 'Já existe uma conta associada ao e-mail informado. Utilize outro e-mail ou realize o login.',
+        },
+      });
 
       expect(passwordHasher.hash).not.toHaveBeenCalled();
       expect(userRepository.create).not.toHaveBeenCalled();
       expect(tokenGenerator.generateAccessToken).not.toHaveBeenCalled();
     });
 
-    it('maps a concurrent duplicate email violation to the same conflict', async () => {
-      userRepository.create.mockRejectedValue(
-        new DuplicateEmailException(),
+    it('propagates a conflict exception raised during concurrent registration', async () => {
+      const error = new ConflictException({
+        message: 'Usuário já cadastrado.',
+        detail: 'Já existe uma conta associada ao e-mail informado. Utilize outro e-mail ou realize o login.',
+      });
+
+      userRepository.create.mockRejectedValue(error);
+
+      const model = new RegisterModel('Maria', 'maria@example.com', 'password');
+
+      await expect(service.register(model)).rejects.toBe(error);
+
+      expect(userRepository.create).toHaveBeenCalledTimes(1);
+      expect(tokenGenerator.generateAccessToken).not.toHaveBeenCalled();
+    });
+
+    it('propagates a formatted persistence exception without modification', async () => {
+      const cause = new Error('Database unavailable');
+
+      const error = new InternalServerErrorException(
+        {
+          message: 'Não foi possível cadastrar o usuário.',
+          detail: 'Tente novamente mais tarde.',
+        },
+        { cause },
       );
 
-      const model = new RegisterModel(
-        'Maria',
-        'maria@example.com',
-        'password',
-      );
+      userRepository.create.mockRejectedValue(error);
 
-      const duplicate = service.register(model);
+      const model = new RegisterModel('Maria', 'maria@example.com', 'password');
 
-      await expect(duplicate).rejects.toBeInstanceOf(ConflictException);
-      await expect(duplicate).rejects.toThrow('Usuário já cadastrado.');
+      await expect(service.register(model)).rejects.toBe(error);
 
       expect(tokenGenerator.generateAccessToken).not.toHaveBeenCalled();
     });
 
-    it('propagates unexpected persistence errors', async () => {
-      const error = new Error('Database unavailable');
+    it('does not persist a user when the email lookup fails', async () => {
+      const error = new InternalServerErrorException({
+        message: 'Não foi possível consultar o usuário.',
+        detail: 'Tente novamente mais tarde.',
+      });
 
-      userRepository.create.mockRejectedValue(error);
+      userRepository.findByEmail.mockRejectedValue(error);
 
-      const model = new RegisterModel(
-        'Maria',
-        'maria@example.com',
-        'password',
-      );
+      const model = new RegisterModel('Maria', 'maria@example.com', 'password');
 
       await expect(service.register(model)).rejects.toBe(error);
 
+      expect(passwordHasher.hash).not.toHaveBeenCalled();
+      expect(userRepository.create).not.toHaveBeenCalled();
       expect(tokenGenerator.generateAccessToken).not.toHaveBeenCalled();
     });
 
@@ -173,11 +182,7 @@ describe('AuthService', () => {
 
       passwordHasher.hash.mockRejectedValue(error);
 
-      const model = new RegisterModel(
-        'Maria',
-        'maria@example.com',
-        'password',
-      );
+      const model = new RegisterModel('Maria', 'maria@example.com', 'password');
 
       await expect(service.register(model)).rejects.toBe(error);
 
@@ -188,17 +193,14 @@ describe('AuthService', () => {
 
   /** Verifies credential authentication and access token issuance. */
   describe('login', () => {
-    it('authenticates a user and requests a token for their identifier', async () => {
+    it('authenticates a user and requests a token for their email', async () => {
       userRepository.findByEmail.mockResolvedValue(
-        new UserModel(7, 'Maria', 'maria@example.com', 'hash'),
+        new UserModel('Maria', 'maria@example.com', 'hash'),
       );
 
       passwordHasher.verify.mockResolvedValue(true);
 
-      const model = new LoginModel(
-        ' MARIA@EXAMPLE.COM ',
-        'password',
-      );
+      const model = new LoginModel(' MARIA@EXAMPLE.COM ', 'password');
 
       await service.login(model);
 
@@ -206,37 +208,29 @@ describe('AuthService', () => {
         'maria@example.com',
       );
 
-      expect(passwordHasher.verify).toHaveBeenCalledWith(
-        'password',
-        'hash',
+      expect(passwordHasher.verify).toHaveBeenCalledWith('password', 'hash');
+      expect(tokenGenerator.generateAccessToken).toHaveBeenCalledWith(
+        'maria@example.com',
       );
-
-      expect(tokenGenerator.generateAccessToken).toHaveBeenCalledWith(7);
     });
 
     it('preserves the original password during credential verification', async () => {
       userRepository.findByEmail.mockResolvedValue(
-        new UserModel(7, 'Maria', 'maria@example.com', 'hash'),
+        new UserModel('Maria', 'maria@example.com', 'hash'),
       );
 
       passwordHasher.verify.mockResolvedValue(true);
 
-      const model = new LoginModel(
-        'maria@example.com',
-        ' Pass Word ',
-      );
+      const model = new LoginModel('maria@example.com', ' Pass Word ');
 
       await service.login(model);
 
-      expect(passwordHasher.verify).toHaveBeenCalledWith(
-        ' Pass Word ',
-        'hash',
-      );
+      expect(passwordHasher.verify).toHaveBeenCalledWith(' Pass Word ', 'hash');
     });
 
     it('returns only the access token and display name after login', async () => {
       userRepository.findByEmail.mockResolvedValue(
-        new UserModel(7, 'Maria da Silva', 'maria@example.com', 'hash'),
+        new UserModel('Maria da Silva', 'maria@example.com', 'hash'),
       );
 
       passwordHasher.verify.mockResolvedValue(true);
@@ -249,24 +243,22 @@ describe('AuthService', () => {
         new LoginResultModel('signed-token', 'Maria da Silva'),
       );
 
-      expect(Object.keys(result).sort()).toEqual([
-        'accessToken',
-        'name',
-      ]);
+      expect(Object.keys(result).sort()).toEqual(['accessToken', 'name']);
     });
 
     it('rejects an unknown email with the generic credential error', async () => {
       const model = new LoginModel('missing@example.com', 'password');
 
-      const rejectedLogin = service.login(model);
+      const result = service.login(model);
 
-      await expect(rejectedLogin).rejects.toBeInstanceOf(
-        UnauthorizedException,
-      );
+      await expect(result).rejects.toBeInstanceOf(UnauthorizedException);
 
-      await expect(rejectedLogin).rejects.toThrow(
-        'E-mail ou senha incorretos. Verifique os dados e tente novamente.',
-      );
+      await expect(result).rejects.toMatchObject({
+        response: {
+          message: 'E-mail ou senha incorretos.',
+          detail: 'Verifique os dados e tente novamente.',
+        },
+      });
 
       expect(passwordHasher.verify).not.toHaveBeenCalled();
       expect(tokenGenerator.generateAccessToken).not.toHaveBeenCalled();
@@ -274,26 +266,45 @@ describe('AuthService', () => {
 
     it('rejects an incorrect password with the same credential error', async () => {
       userRepository.findByEmail.mockResolvedValue(
-        new UserModel(7, 'Maria', 'maria@example.com', 'hash'),
+        new UserModel('Maria', 'maria@example.com', 'hash'),
       );
 
       passwordHasher.verify.mockResolvedValue(false);
 
-      const model = new LoginModel(
-        'maria@example.com',
-        'wrong-password',
+      const model = new LoginModel('maria@example.com', 'wrong-password');
+
+      const result = service.login(model);
+
+      await expect(result).rejects.toBeInstanceOf(UnauthorizedException);
+
+      await expect(result).rejects.toMatchObject({
+        response: {
+          message: 'E-mail ou senha incorretos.',
+          detail: 'Verifique os dados e tente novamente.',
+        },
+      });
+
+      expect(tokenGenerator.generateAccessToken).not.toHaveBeenCalled();
+    });
+
+    it('propagates a formatted user lookup exception without modification', async () => {
+      const cause = new Error('Database unavailable');
+
+      const error = new InternalServerErrorException(
+        {
+          message: 'Não foi possível consultar o usuário.',
+          detail: 'Tente novamente mais tarde.',
+        },
+        { cause },
       );
 
-      const rejectedLogin = service.login(model);
+      userRepository.findByEmail.mockRejectedValue(error);
 
-      await expect(rejectedLogin).rejects.toBeInstanceOf(
-        UnauthorizedException,
-      );
+      const model = new LoginModel('maria@example.com', 'password');
 
-      await expect(rejectedLogin).rejects.toThrow(
-        'E-mail ou senha incorretos. Verifique os dados e tente novamente.',
-      );
+      await expect(service.login(model)).rejects.toBe(error);
 
+      expect(passwordHasher.verify).not.toHaveBeenCalled();
       expect(tokenGenerator.generateAccessToken).not.toHaveBeenCalled();
     });
 
@@ -301,7 +312,7 @@ describe('AuthService', () => {
       const error = new Error('Password verification failed');
 
       userRepository.findByEmail.mockResolvedValue(
-        new UserModel(7, 'Maria', 'maria@example.com', 'hash'),
+        new UserModel('Maria', 'maria@example.com', 'hash'),
       );
 
       passwordHasher.verify.mockRejectedValue(error);
@@ -311,6 +322,21 @@ describe('AuthService', () => {
       await expect(service.login(model)).rejects.toBe(error);
 
       expect(tokenGenerator.generateAccessToken).not.toHaveBeenCalled();
+    });
+
+    it('propagates an unexpected token generation failure', async () => {
+      const error = new Error('Token generation failed');
+
+      userRepository.findByEmail.mockResolvedValue(
+        new UserModel('Maria', 'maria@example.com', 'hash'),
+      );
+
+      passwordHasher.verify.mockResolvedValue(true);
+      tokenGenerator.generateAccessToken.mockRejectedValue(error);
+
+      const model = new LoginModel('maria@example.com', 'password');
+
+      await expect(service.login(model)).rejects.toBe(error);
     });
   });
 });

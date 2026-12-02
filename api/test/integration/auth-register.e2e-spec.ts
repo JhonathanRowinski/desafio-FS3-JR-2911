@@ -9,11 +9,8 @@ import {
 } from './helpers/integration-app.helper';
 
 /**
- * Verifies the user registration endpoint through HTTP integration tests.
- *
- * Covers request validation, data normalization, database persistence,
- * password hashing, duplicate email handling, response contract,
- * and concurrent registration attempts.
+ * Verifies request validation, data normalization, user persistence,
+ * password hashing, and duplicate email handling through HTTP integration tests.
  */
 describe('POST /auth/cadastro', () => {
   /** Application context shared throughout the test suite. */
@@ -28,7 +25,7 @@ describe('POST /auth/cadastro', () => {
   });
 
   /**
-   * Removes user records registered by the test suite and releases
+   * Removes records registered by the test suite and releases
    * application resources after test execution.
    */
   afterAll(async () => {
@@ -46,7 +43,7 @@ describe('POST /auth/cadastro', () => {
       .post('/auth/cadastro')
       .send({
         name: '  Maria da Silva  ',
-        email: ` ${email.toUpperCase()} `,
+        email: email.toUpperCase(),
         password: ' Demo Password ',
       })
       .expect(201);
@@ -84,7 +81,48 @@ describe('POST /auth/cadastro', () => {
       .send(payload)
       .expect(409);
 
-    expect(response.body.message).toBe('Usuário já cadastrado.');
+    expect(response.body).toEqual({
+      statusCode: 409,
+      message: 'Usuário já cadastrado.',
+      detail: 'Já existe uma conta associada ao e-mail informado. Utilize outro e-mail ou realize o login.',
+    });
+  });
+
+  it('rejects an existing email regardless of letter casing', async () => {
+    const email = uniqueTestEmail('duplicate-case');
+
+    trackTestEmail(context!, email);
+
+    const payload = {
+      name: 'Maria',
+      email,
+      password: 'Password123',
+    };
+
+    await request(context!.app.getHttpServer())
+      .post('/auth/cadastro')
+      .send(payload)
+      .expect(201);
+
+    const response = await request(context!.app.getHttpServer())
+      .post('/auth/cadastro')
+      .send({
+        ...payload,
+        email: email.toUpperCase(),
+      })
+      .expect(409);
+
+    expect(response.body).toEqual({
+      statusCode: 409,
+      message: 'Usuário já cadastrado.',
+      detail: 'Já existe uma conta associada ao e-mail informado. Utilize outro e-mail ou realize o login.',
+    });
+
+    await expect(
+      context!.prisma.user.count({
+        where: { email },
+      }),
+    ).resolves.toBe(1);
   });
 
   it('rejects an invalid email before persisting a user', async () => {
@@ -92,7 +130,7 @@ describe('POST /auth/cadastro', () => {
 
     trackTestEmail(context!, email);
 
-    await request(context!.app.getHttpServer())
+    const response = await request(context!.app.getHttpServer())
       .post('/auth/cadastro')
       .send({
         name: 'Maria',
@@ -100,6 +138,80 @@ describe('POST /auth/cadastro', () => {
         password: 'Password123',
       })
       .expect(400);
+
+    expect(response.body).toMatchObject({
+      statusCode: 400,
+      message: 'Dados inválidos.',
+    });
+
+    expect(response.body.detail).toEqual(
+      expect.arrayContaining(['email must be an email']),
+    );
+
+    await expect(
+      context!.prisma.user.findUnique({
+        where: { email },
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it('rejects an email containing surrounding whitespace', async () => {
+    const email = uniqueTestEmail('whitespace-email');
+
+    trackTestEmail(context!, email);
+    trackTestEmail(context!, ` ${email} `);
+
+    const response = await request(context!.app.getHttpServer())
+      .post('/auth/cadastro')
+      .send({
+        name: 'Maria',
+        email: ` ${email} `,
+        password: 'Password123',
+      })
+      .expect(400);
+
+    expect(response.body).toMatchObject({
+      statusCode: 400,
+      message: 'Dados inválidos.',
+    });
+
+    expect(response.body.detail).toEqual(
+      expect.arrayContaining(['email must be an email']),
+    );
+
+    await expect(
+      context!.prisma.user.count({
+        where: {
+          email: {
+            in: [email, ` ${email} `],
+          },
+        },
+      }),
+    ).resolves.toBe(0);
+  });
+
+  it('rejects a name containing only whitespace', async () => {
+    const email = uniqueTestEmail('whitespace-name');
+
+    trackTestEmail(context!, email);
+
+    const response = await request(context!.app.getHttpServer())
+      .post('/auth/cadastro')
+      .send({
+        name: '   ',
+        email,
+        password: 'Password123',
+      })
+      .expect(400);
+
+    expect(response.body).toMatchObject({
+      statusCode: 400,
+      message: 'Dados inválidos.',
+    });
+
+    expect(response.body.detail).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^name\b/)]),
+    );
 
     await expect(
       context!.prisma.user.findUnique({
@@ -113,7 +225,7 @@ describe('POST /auth/cadastro', () => {
 
     trackTestEmail(context!, email);
 
-    await request(context!.app.getHttpServer())
+    const response = await request(context!.app.getHttpServer())
       .post('/auth/cadastro')
       .send({
         name: 'Maria',
@@ -121,6 +233,17 @@ describe('POST /auth/cadastro', () => {
         password: 'short',
       })
       .expect(400);
+
+    expect(response.body).toMatchObject({
+      statusCode: 400,
+      message: 'Dados inválidos.',
+    });
+
+    expect(response.body.detail).toEqual(
+      expect.arrayContaining([
+        'password must be longer than or equal to 8 characters',
+      ]),
+    );
   });
 
   it.each(['name', 'email', 'password'])(
@@ -138,10 +261,14 @@ describe('POST /auth/cadastro', () => {
 
       delete payload[field];
 
-      await request(context!.app.getHttpServer())
+      const response = await request(context!.app.getHttpServer())
         .post('/auth/cadastro')
         .send(payload)
         .expect(400);
+
+      expect(response.body.statusCode).toBe(400);
+      expect(response.body.message).toBe('Dados inválidos.');
+      expect(Array.isArray(response.body.detail)).toBe(true);
     },
   );
 
@@ -170,6 +297,36 @@ describe('POST /auth/cadastro', () => {
     await expect(
       new Argon2PasswordHasher().verify(password, user.passwordHash),
     ).resolves.toBe(true);
+  });
+
+  it('preserves the original password when hashing credentials', async () => {
+    const email = uniqueTestEmail('password-whitespace');
+    const password = ' Demo Password ';
+
+    trackTestEmail(context!, email);
+
+    await request(context!.app.getHttpServer())
+      .post('/auth/cadastro')
+      .send({
+        name: 'Maria',
+        email,
+        password,
+      })
+      .expect(201);
+
+    const user = await context!.prisma.user.findUniqueOrThrow({
+      where: { email },
+    });
+
+    const passwordHasher = new Argon2PasswordHasher();
+
+    await expect(
+      passwordHasher.verify(password, user.passwordHash),
+    ).resolves.toBe(true);
+
+    await expect(
+      passwordHasher.verify(password.trim(), user.passwordHash),
+    ).resolves.toBe(false);
   });
 
   it('never includes password, hash, or token fields in its response', async () => {
@@ -201,8 +358,6 @@ describe('POST /auth/cadastro', () => {
       password: 'Password123',
     };
 
-    // Sends simultaneous requests to verify duplicate email handling
-    // when both registration attempts compete for the same database record.
     const responses = await Promise.all([
       request(context!.app.getHttpServer())
         .post('/auth/cadastro')
@@ -216,7 +371,11 @@ describe('POST /auth/cadastro', () => {
 
     const conflict = responses.find(({ status }) => status === 409);
 
-    expect(conflict?.body.message).toBe('Usuário já cadastrado.');
+    expect(conflict?.body).toEqual({
+      statusCode: 409,
+      message: 'Usuário já cadastrado.',
+      detail: 'Já existe uma conta associada ao e-mail informado. Utilize outro e-mail ou realize o login.',
+    });
 
     await expect(
       context!.prisma.user.count({
@@ -230,7 +389,7 @@ describe('POST /auth/cadastro', () => {
 
     trackTestEmail(context!, email);
 
-    await request(context!.app.getHttpServer())
+    const response = await request(context!.app.getHttpServer())
       .post('/auth/cadastro')
       .send({
         name: 'Unexpected Property',
@@ -239,5 +398,14 @@ describe('POST /auth/cadastro', () => {
         isAdmin: true,
       })
       .expect(400);
+
+    expect(response.body).toMatchObject({
+      statusCode: 400,
+      message: 'Dados inválidos.',
+    });
+
+    expect(response.body.detail).toEqual(
+      expect.arrayContaining(['property isAdmin should not exist']),
+    );
   });
 });
