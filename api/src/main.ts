@@ -1,11 +1,16 @@
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { configureSwagger } from './config/swagger.config';
 import { configureValidation } from './config/validation.config';
 
-/** Creates and starts the HTTP application and its shutdown hooks. */
+/** Creates the application, configures shared HTTP features, and starts listening.
+ * @returns Promise resolved after the application begins listening.
+ * @throws Error when application initialization or startup fails.
+ */
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
   configureValidation(app);
+  configureSwagger(app);
   app.enableShutdownHooks();
   await app.listen(process.env.PORT ?? 3000);
 }
