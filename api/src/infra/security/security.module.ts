@@ -13,7 +13,7 @@ import { TokenGenerator } from './token-generator';
     inject: [ConfigService],
     useFactory: (config: ConfigService) => ({
       secret: config.getOrThrow<string>('JWT_SECRET'),
-      signOptions: { algorithm: 'HS256', expiresIn: 3600 },
+      signOptions: { algorithm: 'HS256', expiresIn: Number(process.env.JWT_EXPIRES_IN_SECONDS) },
       verifyOptions: { algorithms: ['HS256'] },
     }),
   })],

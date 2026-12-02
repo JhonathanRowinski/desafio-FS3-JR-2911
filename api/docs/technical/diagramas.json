@@ -1,0 +1,1088 @@
+{
+  "http": {
+    "kind": "nodes",
+    "height": 176,
+    "nodes": [
+      [
+        9,
+        12,
+        143,
+        37,
+        "Cliente HTTP",
+        "Frontend ou cliente de API"
+      ],
+      [
+        174,
+        12,
+        143,
+        37,
+        "JwtAuthGuard",
+        "Bearer nas rotas protegidas"
+      ],
+      [
+        339,
+        12,
+        143,
+        37,
+        "ValidationPipe",
+        "DTO e parâmetros HTTP"
+      ],
+      [
+        339,
+        68,
+        143,
+        37,
+        "Controller",
+        "Recebe e serializa DTOs"
+      ],
+      [
+        174,
+        68,
+        143,
+        37,
+        "Service",
+        "Coordena regras e consultas"
+      ],
+      [
+        9,
+        68,
+        143,
+        37,
+        "Repository",
+        "Contrato → implementação Prisma"
+      ],
+      [
+        9,
+        124,
+        143,
+        37,
+        "PrismaService",
+        "Cliente e conexão"
+      ],
+      [
+        174,
+        124,
+        143,
+        37,
+        "PostgreSQL",
+        "Dados e integridade"
+      ],
+      [
+        339,
+        124,
+        143,
+        37,
+        "AppExceptionFilter",
+        "Falhas → resposta HTTP"
+      ]
+    ],
+    "edges": [
+      [
+        [
+          152,
+          30
+        ],
+        [
+          174,
+          30
+        ]
+      ],
+      [
+        [
+          317,
+          30
+        ],
+        [
+          339,
+          30
+        ]
+      ],
+      [
+        [
+          410,
+          49
+        ],
+        [
+          410,
+          68
+        ]
+      ],
+      [
+        [
+          339,
+          86
+        ],
+        [
+          317,
+          86
+        ]
+      ],
+      [
+        [
+          174,
+          86
+        ],
+        [
+          152,
+          86
+        ]
+      ],
+      [
+        [
+          80,
+          105
+        ],
+        [
+          80,
+          124
+        ]
+      ],
+      [
+        [
+          152,
+          143
+        ],
+        [
+          174,
+          143
+        ]
+      ],
+      [
+        [
+          459,
+          105
+        ],
+        [
+          459,
+          124
+        ]
+      ]
+    ]
+  },
+  "modules": {
+    "kind": "nodes",
+    "height": 228,
+    "nodes": [
+      [
+        181,
+        11,
+        128,
+        33,
+        "AppModule",
+        "Composição e filtro global"
+      ],
+      [
+        9,
+        70,
+        108,
+        36,
+        "AuthModule",
+        "Auth + guard"
+      ],
+      [
+        130,
+        70,
+        108,
+        36,
+        "CourtsModule",
+        "Tribunais"
+      ],
+      [
+        251,
+        70,
+        108,
+        36,
+        "CommunicationsModule",
+        "Busca e repositório"
+      ],
+      [
+        372,
+        70,
+        108,
+        36,
+        "ProcessesModule",
+        "Detalhes"
+      ],
+      [
+        9,
+        134,
+        108,
+        36,
+        "SecurityModule",
+        "JWT e Argon2"
+      ],
+      [
+        130,
+        134,
+        108,
+        36,
+        "UsersModule",
+        "UserRepository"
+      ],
+      [
+        251,
+        186,
+        108,
+        33,
+        "PrismaModule",
+        "Global · PrismaService"
+      ],
+      [
+        372,
+        186,
+        108,
+        33,
+        "ConfigModule",
+        "Global · ambiente"
+      ]
+    ],
+    "edges": [
+      [
+        [
+          245,
+          44
+        ],
+        [
+          245,
+          55
+        ],
+        [
+          63,
+          55
+        ],
+        [
+          63,
+          70
+        ]
+      ],
+      [
+        [
+          245,
+          44
+        ],
+        [
+          245,
+          55
+        ],
+        [
+          184,
+          55
+        ],
+        [
+          184,
+          70
+        ]
+      ],
+      [
+        [
+          245,
+          44
+        ],
+        [
+          245,
+          55
+        ],
+        [
+          305,
+          55
+        ],
+        [
+          305,
+          70
+        ]
+      ],
+      [
+        [
+          245,
+          44
+        ],
+        [
+          245,
+          55
+        ],
+        [
+          426,
+          55
+        ],
+        [
+          426,
+          70
+        ]
+      ],
+      [
+        [
+          372,
+          86
+        ],
+        [
+          359,
+          86
+        ]
+      ],
+      [
+        [
+          63,
+          106
+        ],
+        [
+          63,
+          134
+        ]
+      ],
+      [
+        [
+          82,
+          106
+        ],
+        [
+          82,
+          120
+        ],
+        [
+          184,
+          120
+        ],
+        [
+          184,
+          134
+        ]
+      ],
+      [
+        [
+          161,
+          106
+        ],
+        [
+          161,
+          114
+        ],
+        [
+          122,
+          114
+        ],
+        [
+          122,
+          203
+        ],
+        [
+          251,
+          203
+        ]
+      ],
+      [
+        [
+          184,
+          170
+        ],
+        [
+          184,
+          191
+        ],
+        [
+          251,
+          191
+        ]
+      ],
+      [
+        [
+          305,
+          106
+        ],
+        [
+          305,
+          186
+        ]
+      ],
+      [
+        [
+          309,
+          27
+        ],
+        [
+          473,
+          27
+        ],
+        [
+          473,
+          186
+        ]
+      ],
+      [
+        [
+          181,
+          27
+        ],
+        [
+          4,
+          27
+        ],
+        [
+          4,
+          220
+        ],
+        [
+          280,
+          220
+        ],
+        [
+          280,
+          219
+        ]
+      ]
+    ]
+  },
+  "registro": {
+    "kind": "sequence",
+    "participants": [
+      [
+        "Cliente"
+      ],
+      [
+        "AuthController"
+      ],
+      [
+        "AuthService"
+      ],
+      [
+        "UserRepository",
+        "Prisma"
+      ],
+      [
+        "PasswordHasher",
+        "Argon2id"
+      ],
+      [
+        "PostgreSQL"
+      ]
+    ],
+    "steps": [
+      [
+        0,
+        1,
+        "POST /auth/cadastro"
+      ],
+      [
+        1,
+        2,
+        "RegisterModel"
+      ],
+      [
+        2,
+        3,
+        "findByEmail"
+      ],
+      [
+        3,
+        5,
+        "findUnique(email)"
+      ],
+      [
+        2,
+        4,
+        "hash da senha original"
+      ],
+      [
+        2,
+        3,
+        "create com hash"
+      ],
+      [
+        3,
+        5,
+        "INSERT User"
+      ],
+      [
+        1,
+        0,
+        "201, corpo vazio",
+        true
+      ]
+    ]
+  },
+  "login": {
+    "kind": "sequence",
+    "participants": [
+      [
+        "Cliente"
+      ],
+      [
+        "AuthController"
+      ],
+      [
+        "AuthService"
+      ],
+      [
+        "UserRepository",
+        "Prisma"
+      ],
+      [
+        "PasswordHasher",
+        "Argon2id"
+      ],
+      [
+        "TokenGenerator",
+        "JwtService"
+      ]
+    ],
+    "steps": [
+      [
+        0,
+        1,
+        "POST /auth/login"
+      ],
+      [
+        1,
+        2,
+        "LoginModel"
+      ],
+      [
+        2,
+        3,
+        "findByEmail normalizado"
+      ],
+      [
+        3,
+        2,
+        "UserModel ou null",
+        true
+      ],
+      [
+        2,
+        4,
+        "verify(senha, hash)"
+      ],
+      [
+        2,
+        5,
+        "signAsync com sub"
+      ],
+      [
+        5,
+        2,
+        "JWT assinado",
+        true
+      ],
+      [
+        1,
+        0,
+        "200, accessToken e name",
+        true
+      ]
+    ]
+  },
+  "protegido": {
+    "kind": "sequence",
+    "participants": [
+      [
+        "Cliente"
+      ],
+      [
+        "JwtAuthGuard"
+      ],
+      [
+        "JwtService"
+      ],
+      [
+        "ValidationPipe"
+      ],
+      [
+        "Controller / Service",
+        "Repository"
+      ]
+    ],
+    "steps": [
+      [
+        0,
+        1,
+        "GET + Authorization: Bearer"
+      ],
+      [
+        1,
+        2,
+        "verifyAsync HS256"
+      ],
+      [
+        2,
+        1,
+        "Payload verificado",
+        true
+      ],
+      [
+        1,
+        3,
+        "Identidade anexada ao request"
+      ],
+      [
+        3,
+        4,
+        "Entrada validada"
+      ],
+      [
+        4,
+        0,
+        "200 com DTO de resposta",
+        true
+      ]
+    ]
+  },
+  "er": {
+    "kind": "er",
+    "entities": [
+      [
+        8,
+        140,
+        "Court",
+        [
+          [
+            "acronym PK",
+            "varchar(10)"
+          ],
+          [
+            "name ?",
+            "varchar(150)"
+          ]
+        ]
+      ],
+      [
+        173,
+        159,
+        "Communication",
+        [
+          [
+            "id PK",
+            "integer"
+          ],
+          [
+            "availableAt",
+            "date"
+          ],
+          [
+            "courtAcronym FK",
+            "varchar(10)"
+          ],
+          [
+            "processNumber",
+            "varchar(20)"
+          ],
+          [
+            "type ?",
+            "varchar(100)"
+          ],
+          [
+            "courtUnitName ?",
+            "varchar(255)"
+          ],
+          [
+            "content ?",
+            "varchar(2000)"
+          ],
+          [
+            "className ?",
+            "varchar(255)"
+          ],
+          [
+            "channelCode ?",
+            "varchar(10)"
+          ],
+          [
+            "channelName ?",
+            "varchar(255)"
+          ],
+          [
+            "recipients ?",
+            "jsonb"
+          ],
+          [
+            "recipientLawyers ?",
+            "jsonb"
+          ]
+        ]
+      ],
+      [
+        347,
+        135,
+        "User",
+        [
+          [
+            "id PK",
+            "serial"
+          ],
+          [
+            "name",
+            "varchar(150)"
+          ],
+          [
+            "email UQ",
+            "varchar(255)"
+          ],
+          [
+            "passwordHash",
+            "varchar(255)"
+          ],
+          [
+            "createdAt",
+            "timestamp(3)"
+          ],
+          [
+            "updatedAt",
+            "timestamp(3)"
+          ]
+        ]
+      ]
+    ]
+  },
+  "seed": {
+    "kind": "nodes",
+    "height": 154,
+    "nodes": [
+      [
+        8,
+        12,
+        142,
+        39,
+        "Prisma migrate deploy",
+        "Aplica SQL pendente"
+      ],
+      [
+        174,
+        12,
+        142,
+        39,
+        "seedCourts",
+        "Chave: acronym"
+      ],
+      [
+        340,
+        12,
+        142,
+        39,
+        "seedCommunications",
+        "Chave: id original"
+      ],
+      [
+        340,
+        91,
+        142,
+        41,
+        "seedDemoUser",
+        "Verifica NODE_ENV"
+      ],
+      [
+        174,
+        91,
+        142,
+        41,
+        "Ambiente não produção",
+        "Upsert por e-mail"
+      ],
+      [
+        8,
+        91,
+        142,
+        41,
+        "Conclusão",
+        "Prisma desconecta"
+      ]
+    ],
+    "edges": [
+      [
+        [
+          150,
+          31
+        ],
+        [
+          174,
+          31
+        ]
+      ],
+      [
+        [
+          316,
+          31
+        ],
+        [
+          340,
+          31
+        ]
+      ],
+      [
+        [
+          411,
+          51
+        ],
+        [
+          411,
+          91
+        ]
+      ],
+      [
+        [
+          340,
+          111
+        ],
+        [
+          316,
+          111
+        ]
+      ],
+      [
+        [
+          174,
+          111
+        ],
+        [
+          150,
+          111
+        ]
+      ],
+      [
+        [
+          398,
+          132
+        ],
+        [
+          398,
+          141
+        ],
+        [
+          79,
+          141
+        ],
+        [
+          79,
+          132
+        ]
+      ]
+    ],
+    "labels": [
+      [
+        245,
+        153,
+        "Produção: pula o usuário de demonstração"
+      ]
+    ]
+  },
+  "infra": {
+    "kind": "nodes",
+    "height": 197,
+    "nodes": [
+      [
+        12,
+        19,
+        135,
+        37,
+        "Cliente HTTP no host",
+        "localhost:3000"
+      ],
+      [
+        180,
+        19,
+        135,
+        37,
+        "Container api",
+        "NestJS :3000"
+      ],
+      [
+        346,
+        19,
+        132,
+        37,
+        "Container postgres",
+        "PostgreSQL :5432"
+      ],
+      [
+        346,
+        130,
+        132,
+        42,
+        "postgres_data",
+        "/var/lib/postgresql/data"
+      ],
+      [
+        12,
+        130,
+        135,
+        42,
+        "API local (alternativa)",
+        "localhost:5432"
+      ]
+    ],
+    "edges": [
+      [
+        [
+          147,
+          37
+        ],
+        [
+          180,
+          37
+        ]
+      ],
+      [
+        [
+          315,
+          37
+        ],
+        [
+          346,
+          37
+        ]
+      ],
+      [
+        [
+          412,
+          56
+        ],
+        [
+          412,
+          130
+        ]
+      ],
+      [
+        [
+          147,
+          151
+        ],
+        [
+          245,
+          151
+        ],
+        [
+          245,
+          87
+        ],
+        [
+          378,
+          87
+        ],
+        [
+          378,
+          56
+        ]
+      ]
+    ],
+    "labels": [
+      [
+        328,
+        16,
+        "Rede padrão do Compose"
+      ],
+      [
+        242,
+        79,
+        "Publicação 127.0.0.1:5432"
+      ],
+      [
+        411,
+        117,
+        "montagem persistente"
+      ]
+    ]
+  },
+  "startup": {
+    "kind": "nodes",
+    "height": 140,
+    "nodes": [
+      [
+        9,
+        12,
+        143,
+        37,
+        "Compose",
+        "Sobe postgres"
+      ],
+      [
+        174,
+        12,
+        143,
+        37,
+        "Healthcheck",
+        "pg_isready → healthy"
+      ],
+      [
+        339,
+        12,
+        143,
+        37,
+        "Container api",
+        "Inicia o comando da imagem"
+      ],
+      [
+        339,
+        83,
+        143,
+        37,
+        "db:migrate",
+        "Aplica migrations"
+      ],
+      [
+        174,
+        83,
+        143,
+        37,
+        "db:seed",
+        "Importa dados iniciais"
+      ],
+      [
+        9,
+        83,
+        143,
+        37,
+        "exec node",
+        "NestJS na porta 3000"
+      ]
+    ],
+    "edges": [
+      [
+        [
+          152,
+          30
+        ],
+        [
+          174,
+          30
+        ]
+      ],
+      [
+        [
+          317,
+          30
+        ],
+        [
+          339,
+          30
+        ]
+      ],
+      [
+        [
+          410,
+          49
+        ],
+        [
+          410,
+          83
+        ]
+      ],
+      [
+        [
+          339,
+          102
+        ],
+        [
+          317,
+          102
+        ]
+      ],
+      [
+        [
+          174,
+          102
+        ],
+        [
+          152,
+          102
+        ]
+      ]
+    ]
+  }
+}

@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { TokenGenerator } from './token-generator';
 
-/** Creates one-hour HS256 access tokens with the user identifier in sub. */
+/** Creates HS256 access tokens with a configured lifetime and the user identifier in sub. */
 @Injectable()
 export class JwtTokenGenerator extends TokenGenerator {
   /** Creates the token generator.
@@ -17,6 +17,7 @@ export class JwtTokenGenerator extends TokenGenerator {
    * @returns Signed JWT access token.
    */
   generateAccessToken(email: string): Promise<string> {
-    return this.jwtService.signAsync({ sub: email }, { algorithm: 'HS256', expiresIn: 3600 });
+    const expiresIn = Number(process.env.JWT_EXPIRES_IN_SECONDS);
+    return this.jwtService.signAsync({ sub: email }, { algorithm: 'HS256', expiresIn: expiresIn });
   }
 }

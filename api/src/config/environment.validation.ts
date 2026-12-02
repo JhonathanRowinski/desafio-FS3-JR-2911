@@ -12,8 +12,8 @@ export function validateEnvironment(values: Record<string, unknown>): Record<str
     throw new Error('JWT_SECRET must contain at least 32 bytes.');
   }
 
-  if (!Number.isInteger(expiresInSeconds) || expiresInSeconds !== 3600) {
-    throw new Error('JWT_EXPIRES_IN_SECONDS must be set to 3600.');
+  if (!Number.isSafeInteger(expiresInSeconds) || expiresInSeconds <= 0) {
+    throw new Error('JWT_EXPIRES_IN_SECONDS must be a positive integer.');
   }
   
   return { ...values, JWT_EXPIRES_IN_SECONDS: expiresInSeconds };

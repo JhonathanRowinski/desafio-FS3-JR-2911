@@ -242,7 +242,7 @@ describe('POST /auth/login', () => {
     expect(payload.sub).toBe(email);
   });
 
-  it('sets a token lifetime of exactly 3600 seconds', async () => {
+  it('sets the token lifetime according to the configured expiration', async () => {
     const response = await request(context!.app.getHttpServer())
       .post('/auth/login')
       .send({ email, password })
@@ -257,6 +257,7 @@ describe('POST /auth/login', () => {
       },
     );
 
-    expect(payload.exp - payload.iat).toBe(3600);
+    const expiresInSeconds = Number(process.env.JWT_EXPIRES_IN_SECONDS);
+    expect(payload.exp - payload.iat).toBe(expiresInSeconds);
   });
 });
