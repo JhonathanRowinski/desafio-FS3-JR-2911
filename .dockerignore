@@ -1,0 +1,15 @@
+.git
+**/.env*
+**/.vscode
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+**/*.spec.ts
+**/*.e2e-spec.ts
+api/test
+api/scripts
+api/jest.*.config.cjs
+web
+problemas

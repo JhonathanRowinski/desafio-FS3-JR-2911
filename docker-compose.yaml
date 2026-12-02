@@ -11,6 +11,30 @@ services:
       - "127.0.0.1:5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d juscash"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    container_name: juscash-api
+    restart: unless-stopped
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    ports:
+      - "3000:3000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@postgres:5432/juscash?schema=public"
+      NODE_ENV: production
+      PORT: 3000
+      JWT_EXPIRES_IN_SECONDS: 3600
+      # This default is for local demonstrations only. Set a secure secret for deployments.
+      JWT_SECRET: "${JWT_SECRET:-juscash-local-development-secret}"
 
 volumes:
   postgres_data:
