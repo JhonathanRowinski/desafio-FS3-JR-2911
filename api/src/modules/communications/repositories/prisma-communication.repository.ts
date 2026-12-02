@@ -1,4 +1,8 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 
 import { PaginationModel } from '../../../common/models/page.model';
@@ -25,6 +29,14 @@ const movementSelect = {
 } as const;
 
 /**
+ * Maximum number of records that a paginated query may skip.
+ * The offset is calculated as (page - 1) * pageSize.
+ * This limit applies to skipped records rather than page numbers
+ * and prevents expensive database queries with large offsets.
+ */
+const MAX_SKIP = 1_000;
+
+/**
  * Implements communication and process lookups through the shared Prisma
  * client and translates database failures into application exceptions.
  */
@@ -45,6 +57,7 @@ export class PrismaCommunicationRepository extends CommunicationRepository {
    * @param filters Normalized communication filters.
    * @param pagination Requested page number and size.
    * @returns Search results ordered by publication date and then by ID.
+   * @throws BadRequestException If the calculated offset exceeds MAX_SKIP.
    * @throws InternalServerErrorException If the database operation fails.
    */
   async findPage(
@@ -53,8 +66,12 @@ export class PrismaCommunicationRepository extends CommunicationRepository {
   ): Promise<CommunicationModel[]> {
     const skip = (pagination.page - 1) * pagination.pageSize;
 
-    // The signed 32-bit primary key allows at most 2^32 records.
-    if (skip >= 2 ** 32) return [];
+    if (skip > MAX_SKIP) {
+      throw new BadRequestException({
+        message: 'Dados inválidos.',
+        detail: 'O limite de paginação foi excedido.',
+      });
+    }
 
     const rows = await this.query(() =>
       this.prismaService.communication.findMany({
@@ -150,6 +167,7 @@ export class PrismaCommunicationRepository extends CommunicationRepository {
    * @param processNumber Process number stored as 20 digits.
    * @param pagination Requested page number and size.
    * @returns Movements ordered by publication date and then by ID.
+   * @throws BadRequestException If the calculated offset exceeds MAX_SKIP.
    * @throws InternalServerErrorException If the database operation fails.
    */
   async findProcessPage(
@@ -158,7 +176,12 @@ export class PrismaCommunicationRepository extends CommunicationRepository {
   ): Promise<CommunicationMovementModel[]> {
     const skip = (pagination.page - 1) * pagination.pageSize;
 
-    if (skip >= 2 ** 32) return [];
+    if (skip > MAX_SKIP) {
+      throw new BadRequestException({
+        message: 'Dados inválidos.',
+        detail: 'O limite de paginação foi excedido.',
+      });
+    }
 
     const rows = await this.query(() =>
       this.prismaService.communication.findMany({

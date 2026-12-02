@@ -1,5 +1,4 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
-
 import { PageModel } from '../../../common/models/page.model';
 import { normalizeProcessNumber } from '../../../common/utils/process-number';
 import { CommunicationModel } from '../models/communication.model';
@@ -26,7 +25,9 @@ export class CommunicationService {
    *
    * @param input Validated search filters and pagination parameters.
    * @returns Communications on the requested page with pagination metadata.
-   * @throws BadRequestException If the start date is after the end date.
+   * @throws BadRequestException If the date range is invalid or the number
+   * of skipped records exceeds the allowed pagination offset.
+   * @throws InternalServerErrorException If a repository operation fails.
    */
   async getCommunications(
     input: CommunicationSearchModel,
@@ -43,7 +44,7 @@ export class CommunicationService {
     const availableFrom = startDate
       ? new Date(`${startDate}T00:00:00.000Z`)
       : undefined;
-      
+
     const availableBefore = endDate
       ? new Date(`${endDate}T00:00:00.000Z`)
       : undefined;

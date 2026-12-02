@@ -12,8 +12,9 @@ export abstract class CommunicationRepository {
    * Retrieves a page of the communication search results.
    *
    * @param filters Normalized communication filters.
-   * @param pagination Requested page number and size.
+   * @param pagination Requested page number and size, used to calculate the number of skipped records.
    * @returns Matching communications in reverse publication order.
+   * @throws BadRequestException If the number of skipped records exceeds the allowed pagination offset.
    */
   abstract findPage(
     filters: CommunicationFilterModel,
@@ -50,8 +51,9 @@ export abstract class CommunicationRepository {
    * Retrieves a page of the communications displayed as process movements.
    *
    * @param processNumber Process number stored as 20 digits.
-   * @param pagination Requested page number and size.
+   * @param pagination Requested page number and size, used to calculate the number of skipped records.
    * @returns Process movements in reverse publication order.
+   * @throws BadRequestException If the number of skipped records exceeds the allowed pagination offset.
    */
   abstract findProcessPage(
     processNumber: string,

@@ -23,6 +23,12 @@ export interface IntegrationApp {
 
   /** Email addresses identifying user records registered for test cleanup. */
   ownedEmails: Set<string>;
+
+  /** Acronyms of courts created by the integration suite. */
+  ownedCourtAcronyms: Set<string>;
+
+  /** IDs of communications created by the integration suite. */
+  ownedCommunicationIds: Set<number>;
 }
 
 /**
@@ -53,6 +59,8 @@ export async function createIntegrationApp(): Promise<IntegrationApp> {
       app,
       prisma: app.get(PrismaService),
       ownedEmails: new Set<string>(),
+      ownedCourtAcronyms: new Set<string>(),
+      ownedCommunicationIds: new Set<number>(),
     };
   } catch (error) {
     await closeApplication(app, [error]);
@@ -65,9 +73,8 @@ export async function createIntegrationApp(): Promise<IntegrationApp> {
  * Cleans up records registered by the integration tests and closes
  * the application after test execution.
  *
- * Removes only users identified by tracked email addresses, preserving
- * unrelated database records. Application shutdown is attempted even
- * if database cleanup fails.
+ * Removes tracked communications before their courts and attempts user
+ * cleanup and application shutdown even if communication cleanup fails.
  *
  * @param context Integration test application context.
  * @returns A promise that resolves when cleanup and shutdown are complete.
@@ -77,6 +84,25 @@ export async function closeIntegrationApp(
   context: IntegrationApp,
 ): Promise<void> {
   const errors: unknown[] = [];
+
+  try {
+    if (context.ownedCommunicationIds.size > 0) {
+      await context.prisma.communication.deleteMany({
+        where: { id: { in: [...context.ownedCommunicationIds] } },
+      });
+    }
+
+    if (context.ownedCourtAcronyms.size > 0) {
+      await context.prisma.court.deleteMany({
+        where: {
+          acronym: { in: [...context.ownedCourtAcronyms] },
+          communications: { none: {} },
+        },
+      });
+    }
+  } catch (error) {
+    errors.push(error);
+  }
 
   try {
     if (context.ownedEmails.size > 0) {

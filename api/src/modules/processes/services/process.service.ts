@@ -23,7 +23,9 @@ export class ProcessService {
    * @param number Validated CNJ number with or without the standard mask.
    * @param pagination Requested page number and size.
    * @returns Process header and paginated movements.
+   * @throws BadRequestException If the allowed pagination limit is exceeded.
    * @throws NotFoundException If the process has no communications.
+   * @throws InternalServerErrorException If an unexpected error occurs while retrieving the process details.
    */
   async getProcessByNumber(
     number: string,

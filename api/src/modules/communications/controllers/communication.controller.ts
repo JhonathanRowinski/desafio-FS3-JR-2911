@@ -30,7 +30,8 @@ export class CommunicationController {
    *
    * @param dto Optional court, process, and date filters with pagination.
    * @returns Matching communications and pagination metadata.
-   * @throws BadRequestException If the filters or pagination are invalid.
+   * @throws BadRequestException If the filters or pagination parameters are invalid, or the allowed pagination limit is exceeded.
+   * @throws InternalServerErrorException If an unexpected error occurs while processing the request.
    */
   @Get()
   @ApiOkResponse({ type: CommunicationPageResponseDto })
