@@ -1,11 +1,20 @@
-/** Safe HTTP response returned after successful login. */
+/**
+ * Represents the response returned after successful authentication.
+ */
 export class LoginResponseDto {
-  /** Signed access token for subsequent protected requests. */
+  /** Signed JWT used to access protected endpoints. */
   readonly accessToken: string;
-  /** Authenticated user's display name. */
+
+  /**
+   * Display name of the authenticated user.
+   *
+   * @example "Maria da Silva"
+   */
   readonly name: string;
 
-  /** Creates the public login response.
+  /**
+   * Creates the public authentication response.
+   *
    * @param accessToken Signed access token.
    * @param name Authenticated user's display name.
    */

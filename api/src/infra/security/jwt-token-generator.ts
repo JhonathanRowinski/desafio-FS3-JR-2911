@@ -13,10 +13,10 @@ export class JwtTokenGenerator extends TokenGenerator {
   }
 
   /** Signs an access token containing only the subject identifier.
-   * @param userId Persisted identifier of the authenticated user.
+   * @param email Formatted email address of the authenticated user.
    * @returns Signed JWT access token.
    */
-  generateAccessToken(userId: number): Promise<string> {
-    return this.jwtService.signAsync({ sub: userId }, { algorithm: 'HS256', expiresIn: 3600 });
+  generateAccessToken(email: string): Promise<string> {
+    return this.jwtService.signAsync({ sub: email }, { algorithm: 'HS256', expiresIn: 3600 });
   }
 }

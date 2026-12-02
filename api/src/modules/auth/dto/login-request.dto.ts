@@ -1,16 +1,26 @@
-import { Transform } from 'class-transformer';
+import { ApiProperty } from '@nestjs/swagger';
 import { IsEmail, IsNotEmpty, IsString, MaxLength } from 'class-validator';
 
-/** Validated HTTP contract for user login. */
+/**
+ * Represents the credentials required to authenticate a user.
+ */
 export class LoginRequestDto {
-  /** Email trimmed and lowercased before validation. */
-  @Transform(({ value }: { value: unknown }) => typeof value === 'string' ? value.trim().toLowerCase() : value)
+  /**
+   * Email address associated with the user account.
+   *
+   * @example "maria@example.com"
+   */
   @IsString()
   @IsEmail()
   @MaxLength(255)
   email!: string;
 
-  /** Password validated without modification or registration complexity rules. */
+  /**
+   * Password associated with the user account.
+   *
+   * @example "SamplePassword123!"
+   */
+  @ApiProperty({ minLength: 1 })
   @IsString()
   @IsNotEmpty()
   password!: string;

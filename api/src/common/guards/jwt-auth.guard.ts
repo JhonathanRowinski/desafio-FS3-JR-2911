@@ -11,8 +11,8 @@ import { IS_PUBLIC_KEY } from '../decorators/public.decorator';
 
 /** Claims required from a verified access token. */
 interface AccessTokenPayload extends Record<string, unknown> {
-  /** Integer user identifier in the JWT subject claim. */
-  sub: number;
+  /** User email address in the JWT subject claim. */
+  sub: string;
 }
 
 /** Minimal HTTP request shape extended with the authenticated identity. */
@@ -21,7 +21,7 @@ interface AuthenticatedRequest {
   headers: { authorization?: string };
 
   /** Verified identity attached by the guard. */
-  user?: { id: number };
+  user?: { email: string };
 }
 
 /** Enforces Bearer JWT authentication for all non-public HTTP endpoints. */
@@ -29,6 +29,7 @@ interface AuthenticatedRequest {
 export class JwtAuthGuard implements CanActivate {
   /**
    * Creates the guard with route metadata and JWT verification services.
+   *
    * @param reflector Reads public metadata from handlers and controllers.
    * @param jwtService Verifies token signatures and expiration.
    */
@@ -39,6 +40,7 @@ export class JwtAuthGuard implements CanActivate {
 
   /**
    * Allows public routes or attaches a verified user identity to the request.
+   *
    * @param context Nest execution context for the current HTTP request.
    * @returns Whether request processing may continue.
    * @throws UnauthorizedException When the Bearer token is absent or invalid.
@@ -61,18 +63,17 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     try {
-      const payload: unknown = await this.jwtService.verifyAsync<Record<string, unknown>>(
-        match[1],
-        {
-          algorithms: ['HS256'],
-        },
-      );
+      const payload: unknown = await this.jwtService.verifyAsync<
+        Record<string, unknown>
+      >(match[1], {
+        algorithms: ['HS256'],
+      });
 
       if (!isAccessTokenPayload(payload)) {
         throw new UnauthorizedException();
       }
 
-      request.user = { id: payload.sub };
+      request.user = { email: payload.sub };
 
       return true;
     } catch {
@@ -82,7 +83,8 @@ export class JwtAuthGuard implements CanActivate {
 }
 
 /**
- * Confirms a verified payload has a positive integer subject.
+ * Confirms a verified payload has a non-empty string subject.
+ *
  * @param value Payload returned by the signature-verifying JWT service.
  * @returns Whether the payload has the required subject claim.
  */
@@ -93,5 +95,5 @@ function isAccessTokenPayload(value: unknown): value is AccessTokenPayload {
 
   const subject = value.sub;
 
-  return typeof subject === 'number' && Number.isInteger(subject) && subject > 0;
+  return typeof subject === 'string' && subject.trim().length > 0;
 }

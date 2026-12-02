@@ -1,6 +1,7 @@
 import { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
+
 import { JwtAuthGuard } from './jwt-auth.guard';
 
 /**
@@ -16,8 +17,8 @@ interface TestRequest {
 
   /** Authenticated identity attached to the request by the guard. */
   user?: {
-    /** User identifier extracted from the verified JWT subject claim. */
-    id: number;
+    /** User email extracted from the verified JWT subject claim. */
+    email: string;
   };
 }
 
@@ -69,7 +70,7 @@ describe('JwtAuthGuard', () => {
 
   it('allows a valid token and attaches its user identity', async () => {
     verifyAsync.mockResolvedValue({
-      sub: 24,
+      sub: 'maria@example.com',
       iat: 1,
       exp: 3601,
     });
@@ -84,7 +85,9 @@ describe('JwtAuthGuard', () => {
       guard.canActivate(createContext(request)),
     ).resolves.toBe(true);
 
-    expect(request.user).toEqual({ id: 24 });
+    expect(request.user).toEqual({
+      email: 'maria@example.com',
+    });
 
     expect(verifyAsync).toHaveBeenCalledWith('signed-token', {
       algorithms: ['HS256'],
@@ -143,12 +146,17 @@ describe('JwtAuthGuard', () => {
     {},
     { sub: null },
     { sub: undefined },
-    { sub: '24' },
+    { sub: '' },
+    { sub: '   ' },
+    { sub: 24 },
     { sub: 0 },
     { sub: -1 },
     { sub: 1.5 },
     { sub: NaN },
     { sub: Infinity },
+    { sub: true },
+    { sub: {} },
+    { sub: [] },
   ])('rejects a verified token with an invalid payload: %p', async (payload) => {
     verifyAsync.mockResolvedValue(payload);
 

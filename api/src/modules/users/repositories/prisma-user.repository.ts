@@ -1,67 +1,99 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
-import { DuplicateEmailException } from '../../../common/exceptions/duplicate-email.exception';
 import { PrismaService } from '../../../infra/database/prisma.service';
-import { UserMapper } from '../mappers/user.mapper';
-import { CreateUserModel } from '../models/create-user.model';
 import { UserModel } from '../models/user.model';
 import { UserRepository } from './user.repository';
 
-/** Persists users through the generated Prisma client. */
+/**
+ * Implements user persistence and translates database failures
+ * into appropriate application exceptions.
+ */
 @Injectable()
 export class PrismaUserRepository extends UserRepository {
-  /** Creates the Prisma user repository.
-   * @param prismaService Shared Prisma client managed by Nest.
+  /**
+   * Initializes the repository with the shared Prisma client.
+   *
+   * @param prismaService Service responsible for database access.
    */
   constructor(private readonly prismaService: PrismaService) {
     super();
   }
 
-  /** Finds a user by email and maps only selected columns.
+  /**
+   * Retrieves a user by email address.
+   *
    * @param email Normalized email address.
-   * @returns Application user or null when no record exists.
+   * @returns User model or null when no record exists.
+   * @throws InternalServerErrorException If the database operation fails.
    */
   async findByEmail(email: string): Promise<UserModel | null> {
-    const user = await this.prismaService.user.findUnique({
-      where: { email },
-      select: { id: true, name: true, email: true, passwordHash: true },
-    });
-    return user === null ? null : UserMapper.toModel(user);
+    try {
+      const user = await this.prismaService.user.findUnique({
+        where: { email },
+        select: {
+          name: true,
+          email: true,
+          passwordHash: true,
+        },
+      });
+
+      if (!user) return null;
+
+      return new UserModel(
+        user.name,
+        user.email,
+        user.passwordHash,
+      );
+    } catch (error) {
+      throw new InternalServerErrorException(
+        {
+          message: 'Não foi possível consultar o usuário.',
+          detail: 'Tente novamente mais tarde.',
+        },
+        { cause: error },
+      );
+    }
   }
 
-  /** Creates a user and translates only email uniqueness errors.
-   * @param user Safe persistence model containing a password hash.
-   * @returns Application model of the created user.
-   * @throws DuplicateEmailException when the email constraint is violated.
+  /**
+   * Persists a new user account with its hashed credentials.
+   *
+   * @param user User data containing a hashed password.
+   * @throws ConflictException If a unique constraint is violated.
+   * @throws InternalServerErrorException If the database operation fails.
    */
-  async create(user: CreateUserModel): Promise<UserModel> {
+  async create(user: UserModel): Promise<void> {
     try {
-      const created = await this.prismaService.user.create({
-        data: { name: user.name, email: user.email, passwordHash: user.passwordHash },
+      await this.prismaService.user.create({
+        data: {
+          name: user.name,
+          email: user.email,
+          passwordHash: user.passwordHash,
+        },
         select: { id: true },
       });
-      return UserMapper.toModel({ id: created.id, ...user });
     } catch (error) {
-      if (isEmailUniqueViolation(error)) {
-        throw new DuplicateEmailException();
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException({
+          message: 'Usuário já cadastrado.',
+          detail: 'Já existe uma conta associada ao e-mail informado. Utilize outro e-mail ou realize o login.',
+        });
       }
-      throw error;
+
+      throw new InternalServerErrorException(
+        {
+          message: 'Não foi possível cadastrar o usuário.',
+          detail: 'Tente novamente mais tarde.',
+        },
+        { cause: error },
+      );
     }
   }
 }
-
-/** Checks whether a Prisma P2002 failure targets the email column.
- * @param error Error raised by the Prisma client.
- * @returns Whether this is specifically the email uniqueness violation.
- */
-function isEmailUniqueViolation(error: unknown): boolean {
-  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
-    return false;
-  }
-  const target = error.meta?.target;
-  if (Array.isArray(target)) {
-    return target.includes('email');
-  }
-  return typeof target === 'string' && target.toLowerCase().includes('email');
-}
-
