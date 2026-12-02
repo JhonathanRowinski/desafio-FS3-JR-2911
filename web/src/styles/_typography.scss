@@ -1,0 +1,15 @@
+@use 'variables' as vars;
+
+@font-face {
+  font-family: 'Inter';
+  src: url('../assets/fonts/inter-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+body {
+  font-family: vars.$font-family;
+  font-weight: vars.$font-weight-regular;
+  color: vars.$color-text-primary;
+}

@@ -1,0 +1,48 @@
+@use 'variables' as vars;
+@use 'reset';
+@use 'typography';
+
+body {
+  background-color: vars.$color-background;
+}
+
+:focus-visible {
+  outline: 2px solid vars.$color-primary;
+  outline-offset: 2px;
+}
+
+.input {
+  width: 100%;
+  height: vars.$control-height;
+  padding: 0 12px;
+  color: vars.$color-text-primary;
+  background-color: vars.$color-surface;
+  border: 1px solid vars.$color-border;
+  border-radius: 8px;
+}
+
+.input::placeholder {
+  color: vars.$color-text-secondary;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: vars.$control-height;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.button-primary {
+  color: #ffffff;
+  background-color: vars.$color-primary;
+}
+
+.input:disabled,
+.button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}

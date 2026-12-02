@@ -2,6 +2,7 @@ import { Suspense } from 'react';
 import { Navigate, useRoutes } from 'react-router';
 import type { RouteObject } from 'react-router';
 
+import { AuthLayout } from '../../layouts/auth/auth.layout';
 import { authRoutes } from '../../modules/auth/auth.routes';
 import { communicationsRoutes } from '../../modules/communications/communications.routes';
 import { processesRoutes } from '../../modules/processes/processes.routes';
@@ -19,7 +20,10 @@ function RootRedirect() {
 /** Composes feature-owned routes under the application-wide navigation guards. */
 const appRoutes: RouteObject[] = [
   { path: '/', element: <RootRedirect /> },
-  { element: <PublicRoute />, children: authRoutes },
+  {
+    element: <PublicRoute />,
+    children: [{ element: <AuthLayout />, children: authRoutes }],
+  },
   {
     element: <ProtectedRoute />,
     children: [...communicationsRoutes, ...processesRoutes],
