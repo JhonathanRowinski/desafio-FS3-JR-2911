@@ -1,7 +1,7 @@
 import { Eye, EyeOff } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { SubmitEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 
 import { isValidEmail } from '../../../../shared/utils/email.validator';
 import { login } from './login.handler';
@@ -67,6 +67,12 @@ function validateForm(email: string, password: string): LoginFieldErrors {
  * outcome returned by the authentication handler. The inputs retain their own values.
  */
 export default function LoginPage() {
+    /** Provides client-side navigation to complete the authentication flow. */
+  const navigate = useNavigate();
+
+  /**
+   * Controls the visibility of the password in the login form.
+   */
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
   /** Drives loading feedback and prevents edits while the submitted credentials are in use. */
@@ -125,10 +131,10 @@ export default function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      const result = await login({ email, password });
+      const errorMessage = await login({ email, password }, navigate);
 
-      if (!result.success) {
-        setErrorMessage(result.message);
+      if (errorMessage) {
+        setErrorMessage(errorMessage);
       }
     } finally {
       submissionInProgress.current = false;

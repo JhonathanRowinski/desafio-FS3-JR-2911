@@ -1,45 +1,35 @@
-import { authSession } from '../../../../core/auth/auth.session';
+import type { NavigateFunction } from 'react-router';
+import { authService } from '../../../../core/auth/auth.service';
 import { getApiError } from '../../../../core/http/api-error';
-import { authRepository } from '../../../../data/auth/auth.repository';
 import type { LoginRequestDto } from '../../../../data/auth/dto/login-request.dto';
-import type { LoginResultModel } from '../models/login-result.model';
 
 /**
- * Coordinates the authentication flow through the repository and establishes
- * the user session consumed by the authentication context and route guards.
+ * Coordinates the authentication flow and redirects the user to the
+ * communications page once the authenticated session is established.
  *
- * Handles authentication failures by exposing only expected unauthorized
- * messages from the API, keeping unexpected errors and HTTP implementation
- * details outside the presentation layer.
+ * Handles authentication failures by exposing API messages exclusively
+ * for unauthorized responses and providing generic feedback for
+ * unexpected errors.
  *
- * @param credentials Validated credentials provided by the login page.
- * @returns The authentication outcome and, in case of failure, a message
- * suitable for presentation to the user.
+ * @param credentials Validated credentials collected by the login page.
+ * @param navigate Navigation function used to complete the authentication flow.
+ * @returns A user-facing error message when authentication fails;
+ * otherwise, no value is returned.
  */
 export async function login(
   credentials: LoginRequestDto,
-): Promise<LoginResultModel> {
+  navigate: NavigateFunction,
+): Promise<string | void> {
   try {
-    const { accessToken, name } = await authRepository.login(credentials);
-
-    authSession.setSession(accessToken, name);
-
-    return {
-      success: true,
-    };
+    await authService.login(credentials);
+    navigate('/comunicacoes', { replace: true });
   } catch (error) {
     const apiError = getApiError(error);
 
     if (apiError?.statusCode === 401) {
-      return {
-        success: false,
-        message: apiError.message,
-      };
+      return apiError.message;
     }
 
-    return {
-      success: false,
-      message: 'Não foi possível entrar. Tente novamente.',
-    };
+    return 'Não foi possível entrar. Tente novamente.';
   }
 }
