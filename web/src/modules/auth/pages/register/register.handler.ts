@@ -3,22 +3,17 @@ import { getApiError } from '../../../../core/http/api-error';
 import type { RegisterRequestDto } from '../../../../data/auth/dto/register-request.dto';
 
 /**
- * Coordinates account creation and automatically authenticates the user
- * after successful registration, establishing the session consumed by
- * the authentication context and route guards.
+ * Coordinates account creation and subsequent automatic authentication,
+ * returning registration conflicts to the form and reporting unexpected
+ * failures through the global error toast.
  *
- * Handles registration and authentication failures independently,
- * exposing API messages only for registration conflicts and ensuring
- * that a failed automatic login does not misrepresent a successfully
- * created account.
- *
- * @param credentials Validated account details collected by the registration
- * page and reused during automatic authentication.
- * @returns A user-facing message when registration or authentication fails;
- * otherwise, no value is returned after the session is established.
+ * @param credentials Validated account details used for registration and authentication.
+ * @param showError Callback used to present unexpected failures.
+ * @returns A registration conflict message, or no value otherwise.
  */
 export async function register(
   credentials: RegisterRequestDto,
+  showError: (message: string, detail?: string) => void,
 ): Promise<string | void> {
   try {
     await authService.register(credentials);
@@ -29,7 +24,9 @@ export async function register(
       return apiError.message;
     }
 
-    return 'Não foi possível criar sua conta. Tente novamente.';
+    showError('Não foi possível realizar o cadastro.');
+
+    return;
   }
 
   try {
@@ -38,6 +35,9 @@ export async function register(
       password: credentials.password,
     });
   } catch {
-    return 'Sua conta foi criada, mas não foi possível entrar automaticamente. Realize o login por favor.';
+    showError(
+      'Não foi possível realizar o login automaticamente.',
+      'Sua conta foi criada. Realize o login para continuar.',
+    );
   }
 }

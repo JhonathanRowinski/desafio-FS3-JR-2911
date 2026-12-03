@@ -3,26 +3,26 @@ import { useRef, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { Link } from 'react-router';
 
+import { useErrorToast } from '../../../../shared/hooks/use-error-toast';
 import { isValidEmail } from '../../../../shared/utils/email.validator';
+
 import { register } from './register.handler';
+
 import styles from './register.page.module.scss';
 
 /**
- * Represents validation messages associated with registration fields,
- * allowing individual field validation and full form submission
- * to share the same feedback structure.
+ * Represents field validation messages shared between
+ * individual field validation and form submission.
  */
 type RegisterFieldErrors = Partial<
   Record<'name' | 'email' | 'password' | 'confirmPassword', string>
 >;
 
 /**
- * Applies the registration name requirements during field blur and form
- * submission, preventing missing or oversized names from reaching the API.
+ * Validates the required name and its maximum length before registration.
  *
- * @param name Full name entered in the form, possibly with surrounding whitespace.
- * @returns A validation message when the name is missing or exceeds
- * the maximum length requirement; otherwise, undefined.
+ * @param name Full name entered in the form.
+ * @returns A validation message, or undefined when valid.
  */
 function validateName(name: string): string | undefined {
   const value = name.trim();
@@ -39,13 +39,10 @@ function validateName(name: string): string | undefined {
 }
 
 /**
- * Applies the registration email requirements during field blur and form
- * submission, using the shared email validator to maintain consistency
- * across the application's authentication forms.
+ * Validates the required email using the shared email validator.
  *
- * @param email Email entered in the form, which may include surrounding whitespace.
- * @returns A validation message when the email is missing or invalid;
- * otherwise, undefined.
+ * @param email Email entered in the form.
+ * @returns A validation message, or undefined when valid.
  */
 function validateEmail(email: string): string | undefined {
   const value = email.trim();
@@ -62,12 +59,10 @@ function validateEmail(email: string): string | undefined {
 }
 
 /**
- * Validates the password requirements during field blur and form submission,
- * preventing incomplete credentials from reaching the registration handler.
+ * Validates the required password and its minimum length.
  *
- * @param password Original password value, including any whitespace.
- * @returns A validation message when the password is missing or does not
- * meet the minimum length requirement; otherwise, undefined.
+ * @param password Original password value, including whitespace.
+ * @returns A validation message, or undefined when valid.
  */
 function validatePassword(password: string): string | undefined {
   if (!password) {
@@ -82,14 +77,11 @@ function validatePassword(password: string): string | undefined {
 }
 
 /**
- * Ensures that the password confirmation matches the original credential
- * during field blur and form submission, preventing inconsistent passwords
- * from reaching the registration flow.
+ * Ensures that the password confirmation matches the original credential.
  *
- * @param password Original password entered in the form, including whitespace.
- * @param confirmPassword Confirmation value used exclusively for form validation.
- * @returns A validation message when the confirmation is missing or differs
- * from the original password; otherwise, undefined.
+ * @param password Original password entered in the form.
+ * @param confirmPassword Confirmation value used exclusively for validation.
+ * @returns A validation message, or undefined when valid.
  */
 function validateConfirmPassword(
   password: string,
@@ -107,15 +99,14 @@ function validateConfirmPassword(
 }
 
 /**
- * Consolidates the individual field validations during form submission,
- * including fields the user has not interacted with, to ensure that
- * registration starts only when all form requirements are satisfied.
+ * Consolidates all field validations to prevent invalid account
+ * details from reaching the registration handler.
  *
  * @param name Full name collected from the form.
  * @param email Email collected from the form.
  * @param password Original password used to create the account.
- * @param confirmPassword Confirmation value used exclusively for form validation.
- * @returns Validation messages used to determine whether registration can proceed.
+ * @param confirmPassword Confirmation value used exclusively for validation.
+ * @returns Validation messages associated with the registration fields.
  */
 function validateForm(
   name: string,
@@ -132,59 +123,55 @@ function validateForm(
 }
 
 /**
- * Presents the account creation form and coordinates field validation,
- * submission feedback, and interaction with the registration handler.
- *
- * Keeps credential values within native form inputs and delegates account
- * creation and subsequent authentication to the handler, keeping session
- * management and API error handling outside the presentation layer.
+ * Presents the registration form and coordinates field validation
+ * and submission feedback, delegating account creation, authentication
+ * and contextual error handling to the registration handler.
  */
 export default function RegisterPage() {
   /**
-   * Controls the visibility of the original password field, allowing the
-   * user to review the credential before registration without modifying
-   * its underlying value.
+   * Provides the global error presentation callback used by the handler
+   * to report unexpected registration and authentication failures.
+   */
+  const { showError } = useErrorToast();
+
+  /**
+   * Controls password visibility without modifying the credential value.
    */
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
   /**
-   * Controls the visibility of the password confirmation independently
-   * from the original password field, allowing the user to review both
-   * credentials before registration.
+   * Controls password confirmation visibility independently
+   * from the original password field.
    */
   const [isConfirmPasswordVisible, setIsConfirmPasswordVisible] = useState(false);
 
   /**
-   * Controls the visual loading state throughout account creation and
-   * subsequent authentication, displaying the submission spinner and
-   * preventing changes to the credentials while the operation is in progress.
+   * Controls loading feedback and prevents form changes throughout
+   * registration and subsequent automatic authentication.
    */
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   /**
-   * Stores validation messages associated with individual form fields,
-   * keeping their feedback visible until the corresponding validation
-   * is executed again during field blur or form submission.
+   * Stores individual field validation messages until the corresponding
+   * validation is executed again.
    */
   const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
 
   /**
-   * Stores the user-facing message returned by the registration handler
-   * when account creation or subsequent automatic authentication fails,
-   * keeping HTTP error details outside the presentation layer.
+   * Stores the registration conflict message returned by the handler
+   * for presentation within the form.
    */
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   /**
-   * Provides a synchronous submission lock that prevents concurrent
-   * registration flows before React commits the visual loading state.
+   * Prevents concurrent registration attempts before React commits
+   * the corresponding loading state.
    */
   const submissionInProgress = useRef(false);
 
   /**
-   * Clears feedback from the previous registration flow when the user
-   * edits the form or initiates a new submission, preventing outdated
-   * messages from remaining visible.
+   * Clears previous registration feedback when the form is edited
+   * or a new submission begins.
    */
   function clearRegistrationError(): void {
     setErrorMessage(null);
@@ -192,21 +179,22 @@ export default function RegisterPage() {
 
   /**
    * Validates the field that lost focus while preserving unrelated
-   * validation messages.
-   *
-   * Revalidates password confirmation when the original password changes
-   * and a confirmation has already been provided, using native form values
-   * to maintain consistency without introducing controlled inputs.
+   * validation messages. Revalidates password confirmation when
+   * the original password changes and a confirmation already exists.
    *
    * @param field Field whose input lost focus.
-   * @param input Blurred input used to retrieve its current value and,
-   * when necessary, the related password fields.
+   * @param input Blurred input used to retrieve related form values.
    */
-  function validateFieldOnBlur(field: keyof RegisterFieldErrors, input: HTMLInputElement): void {
+  function validateFieldOnBlur(
+    field: keyof RegisterFieldErrors,
+    input: HTMLInputElement,
+  ): void {
     const errors: RegisterFieldErrors = {};
 
     if (field === 'name' || field === 'email') {
-      errors[field] = field === 'name' ? validateName(input.value) : validateEmail(input.value);
+      errors[field] = field === 'name'
+        ? validateName(input.value)
+        : validateEmail(input.value);
     } else if (input.form) {
       const values = new FormData(input.form);
       const password = String(values.get('password') ?? '');
@@ -217,28 +205,33 @@ export default function RegisterPage() {
       }
 
       if (field === 'confirmPassword' || confirmPassword) {
-        errors.confirmPassword = validateConfirmPassword(password, confirmPassword);
+        errors.confirmPassword = validateConfirmPassword(
+          password,
+          confirmPassword,
+        );
       }
     }
 
-    setFieldErrors((previous) => ({ ...previous, ...errors }));
+    setFieldErrors((previous) => ({
+      ...previous,
+      ...errors,
+    }));
   }
 
   /**
-   * Coordinates form submission by collecting account details, validating
-   * all fields, and delegating registration to the registration handler.
+   * Collects and validates account details before delegating registration
+   * and automatic authentication to the handler.
    *
-   * Ensures that password confirmation remains restricted to form validation
-   * and maintains the submission lock and loading state throughout account
-   * creation and subsequent automatic authentication.
-   *
-   * Displays any failure message returned by the handler without exposing
-   * authentication or HTTP implementation details to the presentation layer.
+   * Maintains the submission lock and loading state throughout the operation,
+   * displaying registration conflicts within the form and delegating
+   * unexpected error feedback to the handler.
    *
    * @param event Form submission event used to collect account details
    * and prevent the browser's default submission behavior.
    */
-  async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
+  async function handleSubmit(
+    event: SubmitEvent<HTMLFormElement>,
+  ): Promise<void> {
     event.preventDefault();
 
     if (submissionInProgress.current) {
@@ -250,26 +243,42 @@ export default function RegisterPage() {
     const email = String(values.get('email') ?? '').trim();
     const password = String(values.get('password') ?? '');
     const confirmPassword = String(values.get('confirmPassword') ?? '');
-    const errors = validateForm(name, email, password, confirmPassword);
+
+    const errors = validateForm(
+      name,
+      email,
+      password,
+      confirmPassword,
+    );
 
     setFieldErrors(errors);
     clearRegistrationError();
 
-    if (errors.name || errors.email || errors.password || errors.confirmPassword) {
+    if (
+      errors.name ||
+      errors.email ||
+      errors.password ||
+      errors.confirmPassword
+    ) {
       return;
     }
 
     submissionInProgress.current = true;
+
     setIsSubmitting(true);
 
     try {
-      const errorMessage = await register({ name, email, password });
+      const registrationError = await register(
+        { name, email, password },
+        showError,
+      );
 
-      if (errorMessage) {
-        setErrorMessage(errorMessage);
+      if (registrationError) {
+        setErrorMessage(registrationError);
       }
     } finally {
       submissionInProgress.current = false;
+
       setIsSubmitting(false);
     }
   }
@@ -281,9 +290,15 @@ export default function RegisterPage() {
         <p>Preencha os dados para se cadastrar</p>
       </header>
 
-      <form className={styles.form} onSubmit={handleSubmit} aria-busy={isSubmitting} noValidate>
+      <form
+        className={styles.form}
+        onSubmit={handleSubmit}
+        aria-busy={isSubmitting}
+        noValidate
+      >
         <div className={styles.field}>
           <label htmlFor="name">Nome completo</label>
+
           <input
             id="name"
             name="name"
@@ -299,8 +314,13 @@ export default function RegisterPage() {
             onBlur={(event) => validateFieldOnBlur('name', event.currentTarget)}
             onChange={clearRegistrationError}
           />
+
           {fieldErrors.name && (
-            <p id="name-error" className={styles.fieldError} role="alert">
+            <p
+              id="name-error"
+              className={styles.fieldError}
+              role="alert"
+            >
               {fieldErrors.name}
             </p>
           )}
@@ -308,6 +328,7 @@ export default function RegisterPage() {
 
         <div className={styles.field}>
           <label htmlFor="email">E-mail</label>
+
           <input
             id="email"
             name="email"
@@ -323,8 +344,13 @@ export default function RegisterPage() {
             onBlur={(event) => validateFieldOnBlur('email', event.currentTarget)}
             onChange={clearRegistrationError}
           />
+
           {fieldErrors.email && (
-            <p id="email-error" className={styles.fieldError} role="alert">
+            <p
+              id="email-error"
+              className={styles.fieldError}
+              role="alert"
+            >
               {fieldErrors.email}
             </p>
           )}
@@ -332,6 +358,7 @@ export default function RegisterPage() {
 
         <div className={styles.field}>
           <label htmlFor="password">Senha</label>
+
           <div className={styles.passwordField}>
             <input
               id="password"
@@ -348,6 +375,7 @@ export default function RegisterPage() {
               onBlur={(event) => validateFieldOnBlur('password', event.currentTarget)}
               onChange={clearRegistrationError}
             />
+
             <button
               type="button"
               className={styles.passwordToggle}
@@ -361,12 +389,20 @@ export default function RegisterPage() {
               )}
             </button>
           </div>
+
           {fieldErrors.password ? (
-            <p id="password-error" className={styles.fieldError} role="alert">
+            <p
+              id="password-error"
+              className={styles.fieldError}
+              role="alert"
+            >
               {fieldErrors.password}
             </p>
           ) : (
-            <p id="password-hint" className={styles.fieldHint}>
+            <p
+              id="password-hint"
+              className={styles.fieldHint}
+            >
               Mínimo de 8 caracteres
             </p>
           )}
@@ -374,6 +410,7 @@ export default function RegisterPage() {
 
         <div className={styles.field}>
           <label htmlFor="confirm-password">Confirme sua senha</label>
+
           <div className={styles.passwordField}>
             <input
               id="confirm-password"
@@ -391,6 +428,7 @@ export default function RegisterPage() {
               }
               onChange={clearRegistrationError}
             />
+
             <button
               type="button"
               className={styles.passwordToggle}
@@ -408,8 +446,13 @@ export default function RegisterPage() {
               )}
             </button>
           </div>
+
           {fieldErrors.confirmPassword && (
-            <p id="confirm-password-error" className={styles.fieldError} role="alert">
+            <p
+              id="confirm-password-error"
+              className={styles.fieldError}
+              role="alert"
+            >
               {fieldErrors.confirmPassword}
             </p>
           )}
@@ -422,6 +465,7 @@ export default function RegisterPage() {
               size={20}
               aria-hidden="true"
             />
+
             <p>{errorMessage}</p>
           </div>
         )}
@@ -434,7 +478,12 @@ export default function RegisterPage() {
           aria-label={isSubmitting ? 'Criando conta…' : undefined}
         >
           {isSubmitting ? (
-            <LoaderCircle className="button-spinner" size={16} strokeWidth={1.5} aria-hidden="true" />
+            <LoaderCircle
+              className="button-spinner"
+              size={16}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
           ) : (
             'Criar conta'
           )}

@@ -3,25 +3,24 @@ import { useRef, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
 
+import { useErrorToast } from '../../../../shared/hooks/use-error-toast';
 import { isValidEmail } from '../../../../shared/utils/email.validator';
+
 import { login } from './login.handler';
+
 import styles from './login.page.module.scss';
 
 /**
- * Represents validation messages associated with login fields,
- * allowing individual field validation and full form submission
- * to share the same feedback structure.
+ * Represents field validation messages shared between
+ * individual field validation and form submission.
  */
 type LoginFieldErrors = Partial<Record<'email' | 'password', string>>;
 
 /**
- * Applies the login email requirements during field blur and form
- * submission, using the shared email validator to maintain consistency
- * across the application's authentication forms.
+ * Validates the required email using the shared email validator.
  *
- * @param email Email entered in the form, which may include surrounding whitespace.
- * @returns A validation message when the email is missing or invalid;
- * otherwise, undefined.
+ * @param email Email entered in the form.
+ * @returns A validation message, or undefined when valid.
  */
 function validateEmail(email: string): string | undefined {
   const value = email.trim();
@@ -38,12 +37,10 @@ function validateEmail(email: string): string | undefined {
 }
 
 /**
- * Validates the password requirements during field blur and form submission,
- * preventing incomplete credentials from reaching the authentication handler.
+ * Validates the required password and its minimum length.
  *
- * @param password Original password value, including any whitespace.
- * @returns A validation message when the password is missing or does not
- * meet the minimum length requirement; otherwise, undefined.
+ * @param password Original password value, including whitespace.
+ * @returns A validation message, or undefined when valid.
  */
 function validatePassword(password: string): string | undefined {
   if (!password) {
@@ -58,15 +55,17 @@ function validatePassword(password: string): string | undefined {
 }
 
 /**
- * Consolidates the individual field validations during form submission,
- * including fields the user has not interacted with, to ensure that
- * authentication starts only when all form requirements are satisfied.
+ * Consolidates all field validations to prevent invalid
+ * credentials from reaching the authentication handler.
  *
  * @param email Email collected from the form.
  * @param password Original password collected from the form.
- * @returns Validation messages used to determine whether authentication can proceed.
+ * @returns Validation messages associated with the login fields.
  */
-function validateForm(email: string, password: string): LoginFieldErrors {
+function validateForm(
+  email: string,
+  password: string,
+): LoginFieldErrors {
   return {
     email: validateEmail(email),
     password: validatePassword(password),
@@ -74,95 +73,95 @@ function validateForm(email: string, password: string): LoginFieldErrors {
 }
 
 /**
- * Presents the login form and coordinates field validation,
- * submission feedback, and interaction with the authentication handler.
- *
- * Keeps credential values within native form inputs and delegates
- * authentication and subsequent navigation to the handler, keeping
- * session management and API error handling outside the presentation layer.
+ * Presents the login form and coordinates field validation
+ * and submission feedback, delegating authentication, navigation
+ * and contextual error handling to the login handler.
  */
 export default function LoginPage() {
   /**
-   * Provides the client-side navigation function required by the
-   * authentication handler to redirect the user after a successful login.
+   * Provides the navigation function used by the handler
+   * to redirect the user after successful authentication.
    */
   const navigate = useNavigate();
 
   /**
-   * Controls the visibility of the password field, allowing the
-   * user to review the credential before authentication without modifying
-   * its underlying value.
+   * Provides the global error presentation callback used by
+   * the handler to report unexpected authentication failures.
+   */
+  const { showError } = useErrorToast();
+
+  /**
+   * Controls password visibility without modifying the credential value.
    */
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
   /**
-   * Controls the visual loading state throughout authentication,
-   * displaying the submission spinner and preventing changes to
-   * the credentials while the operation is in progress.
+   * Controls loading feedback and prevents credential changes
+   * while authentication is in progress.
    */
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   /**
-   * Stores validation messages associated with individual form fields,
-   * keeping their feedback visible until the corresponding validation
-   * is executed again during field blur or form submission.
+   * Stores individual field validation messages until the corresponding
+   * validation is executed again.
    */
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
 
   /**
-   * Stores the user-facing message returned by the authentication handler
-   * when a login attempt fails, keeping HTTP error details outside
-   * the presentation layer.
+   * Stores the unauthorized authentication message returned
+   * by the handler for presentation within the login form.
    */
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   /**
-   * Provides a synchronous submission lock that prevents concurrent
-   * authentication attempts before React commits the visual loading state.
+   * Prevents concurrent authentication attempts before React commits
+   * the corresponding loading state.
    */
   const submissionInProgress = useRef(false);
 
   /**
-   * Clears feedback from the previous authentication attempt when the user
-   * edits the form or initiates a new submission, preventing outdated
-   * messages from remaining visible.
+   * Clears previous authentication feedback when the form is edited
+   * or a new submission begins.
    */
   function clearAuthenticationError(): void {
     setErrorMessage(null);
   }
 
   /**
-   * Validates the field that lost focus while preserving unrelated
-   * validation messages.
-   *
-   * Reuses the individual field validators to maintain consistent
-   * validation rules between field blur and full form submission.
+   * Validates the field that lost focus using the shared form validators,
+   * preserving unrelated validation messages.
    *
    * @param field Field whose input lost focus.
    * @param value Current value of the blurred input.
    */
-  function validateFieldOnBlur(field: keyof LoginFieldErrors, value: string): void {
-    const error = field === 'email' ? validateEmail(value) : validatePassword(value);
+  function validateFieldOnBlur(
+    field: keyof LoginFieldErrors,
+    value: string,
+  ): void {
+    const error = field === 'email'
+      ? validateEmail(value)
+      : validatePassword(value);
 
-    setFieldErrors((previous) => ({ ...previous, [field]: error }));
+    setFieldErrors((previous) => ({
+      ...previous,
+      [field]: error,
+    }));
   }
 
   /**
-   * Coordinates form submission by collecting credentials, validating
-   * all fields, and delegating authentication to the login handler.
+   * Collects and validates credentials before delegating authentication
+   * and subsequent navigation to the login handler.
    *
-   * Prevents invalid form values from reaching the authentication flow
-   * and maintains the submission lock and loading state until the
-   * handler completes the operation.
-   *
-   * Provides the navigation function required by the handler and displays
-   * any returned failure message without exposing authentication or HTTP
-   * implementation details to the presentation layer.
+   * Maintains the submission lock and loading state throughout authentication,
+   * displaying unauthorized authentication messages within the form and
+   * delegating unexpected error feedback to the handler.
    *
    * @param event Form submission event used to collect credentials
    * and prevent the browser's default submission behavior.
    */
-  async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
+  async function handleSubmit(
+    event: SubmitEvent<HTMLFormElement>,
+  ): Promise<void> {
     event.preventDefault();
 
     if (submissionInProgress.current) {
@@ -182,16 +181,22 @@ export default function LoginPage() {
     }
 
     submissionInProgress.current = true;
+
     setIsSubmitting(true);
 
     try {
-      const errorMessage = await login({ email, password }, navigate);
+      const authenticationError = await login(
+        { email, password },
+        navigate,
+        showError,
+      );
 
-      if (errorMessage) {
-        setErrorMessage(errorMessage);
+      if (authenticationError) {
+        setErrorMessage(authenticationError);
       }
     } finally {
       submissionInProgress.current = false;
+
       setIsSubmitting(false);
     }
   }
@@ -203,9 +208,15 @@ export default function LoginPage() {
         <p>Acesse sua conta para continuar</p>
       </header>
 
-      <form className={styles.form} onSubmit={handleSubmit} aria-busy={isSubmitting} noValidate>
+      <form
+        className={styles.form}
+        onSubmit={handleSubmit}
+        aria-busy={isSubmitting}
+        noValidate
+      >
         <div className={styles.field}>
           <label htmlFor="email">E-mail</label>
+
           <input
             id="email"
             name="email"
@@ -221,8 +232,13 @@ export default function LoginPage() {
             onBlur={(event) => validateFieldOnBlur('email', event.currentTarget.value)}
             onChange={clearAuthenticationError}
           />
+
           {fieldErrors.email && (
-            <p id="email-error" className={styles.fieldError} role="alert">
+            <p
+              id="email-error"
+              className={styles.fieldError}
+              role="alert"
+            >
               {fieldErrors.email}
             </p>
           )}
@@ -230,6 +246,7 @@ export default function LoginPage() {
 
         <div className={styles.field}>
           <label htmlFor="password">Senha</label>
+
           <div className={styles.passwordField}>
             <input
               id="password"
@@ -245,6 +262,7 @@ export default function LoginPage() {
               onBlur={(event) => validateFieldOnBlur('password', event.currentTarget.value)}
               onChange={clearAuthenticationError}
             />
+
             <button
               type="button"
               className={styles.passwordToggle}
@@ -258,8 +276,13 @@ export default function LoginPage() {
               )}
             </button>
           </div>
+
           {fieldErrors.password && (
-            <p id="password-error" className={styles.fieldError} role="alert">
+            <p
+              id="password-error"
+              className={styles.fieldError}
+              role="alert"
+            >
               {fieldErrors.password}
             </p>
           )}
@@ -272,6 +295,7 @@ export default function LoginPage() {
               size={20}
               aria-hidden="true"
             />
+
             <p>{errorMessage}</p>
           </div>
         )}
@@ -284,7 +308,12 @@ export default function LoginPage() {
           aria-label={isSubmitting ? 'Entrando…' : undefined}
         >
           {isSubmitting ? (
-            <LoaderCircle className="button-spinner" size={16} strokeWidth={1.5} aria-hidden="true" />
+            <LoaderCircle
+              className="button-spinner"
+              size={16}
+              strokeWidth={1.5}
+              aria-hidden="true"
+            />
           ) : (
             'Entrar'
           )}

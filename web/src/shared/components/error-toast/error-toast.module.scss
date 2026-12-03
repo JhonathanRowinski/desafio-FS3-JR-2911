@@ -1,0 +1,117 @@
+@use '../../../styles/variables' as vars;
+
+.viewport {
+  position: fixed;
+  inset-block-start: 80px;
+  inset-inline-end: 24px;
+  z-index: 4;
+  display: grid;
+  gap: 8px;
+  width: 380px;
+  pointer-events: none;
+}
+
+.toast {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 16px;
+  background-color: vars.$color-surface;
+  border: 1px solid vars.$color-border;
+  border-left: 5px solid vars.$error-color;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+  pointer-events: auto;
+  animation-timing-function: ease;
+  animation-fill-mode: both;
+}
+
+.toast[data-phase='entering'] {
+  animation-name: toast-enter;
+}
+
+.toast[data-phase='exiting'] {
+  pointer-events: none;
+  animation-name: toast-exit;
+}
+
+.content {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.message {
+  color: vars.$color-text-primary;
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 20px;
+}
+
+.detail {
+  color: vars.$color-text-secondary;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.actions {
+  padding-left: 12px;
+  border-left: 1px solid vars.$color-border;
+}
+
+.closeButton {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  color: vars.$color-text-secondary;
+  background-color: transparent;
+  border: 0;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.closeButton:hover {
+  background-color: vars.$color-hover;
+}
+
+@keyframes toast-enter {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes toast-exit {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+
+  to {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+@media (width < 768px) {
+  .viewport {
+    inset-inline: 16px;
+    width: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast[data-phase] {
+    animation-name: none;
+  }
+}
