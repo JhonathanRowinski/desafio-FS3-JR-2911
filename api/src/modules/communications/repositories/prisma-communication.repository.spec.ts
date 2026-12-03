@@ -37,6 +37,7 @@ describe('PrismaCommunicationRepository', () => {
     processNumber: true,
     courtAcronym: true,
     type: true,
+    className: true,
   };
   /** Stable ordering expected across all communication pages. */
   const orderBy = [{ availableAt: 'desc' }, { id: 'desc' }];

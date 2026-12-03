@@ -133,6 +133,7 @@ describe('CommunicationService', () => {
           processNumber: '00012345620268260001',
           courtAcronym: 'TJSP',
           type: null,
+          className: null,
         }));
 
         communicationRepository.findPage.mockResolvedValue(items);

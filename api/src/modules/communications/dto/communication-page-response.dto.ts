@@ -20,6 +20,10 @@ export class CommunicationItemDto extends CommunicationMovementDto {
   @ApiProperty({ type: String, nullable: true })
   readonly type: string | null;
 
+  /** Communication class, when available. */
+  @ApiProperty({ type: String, nullable: true })
+  readonly className: string | null;
+
   /**
    * Creates the public search result from an application communication.
    *
@@ -31,6 +35,7 @@ export class CommunicationItemDto extends CommunicationMovementDto {
     this.processNumber = formatProcessNumber(model.processNumber);
     this.courtAcronym = model.courtAcronym;
     this.type = model.type;
+    this.className = model.className;
   }
 }
 

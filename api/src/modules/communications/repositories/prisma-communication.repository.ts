@@ -81,6 +81,7 @@ export class PrismaCommunicationRepository extends CommunicationRepository {
           processNumber: true,
           courtAcronym: true,
           type: true,
+          className: true,
         },
         orderBy: communicationOrder,
         skip,

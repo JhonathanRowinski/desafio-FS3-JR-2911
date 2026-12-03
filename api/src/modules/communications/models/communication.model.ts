@@ -20,6 +20,9 @@ export interface CommunicationModel extends CommunicationMovementModel {
 
   /** Communication type, when supplied by the source. */
   readonly type: string | null;
+
+  /** Communication class, when supplied by the source. */
+  readonly className: string | null;
 }
 
 /** Represents the metadata read from the most recent communication. */

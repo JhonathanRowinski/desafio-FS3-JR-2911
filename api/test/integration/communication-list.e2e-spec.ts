@@ -329,6 +329,7 @@ describe('GET /comunicacoes', () => {
           processNumber: maskedNumber,
           courtAcronym,
           type: null,
+          className: null,
         },
         {
           availableAt: '2026-11-25',
@@ -337,6 +338,7 @@ describe('GET /comunicacoes', () => {
           processNumber: maskedNumber,
           courtAcronym,
           type: 'Intimação',
+          className: null,
         },
         {
           availableAt: '2026-11-25',
@@ -345,6 +347,7 @@ describe('GET /comunicacoes', () => {
           processNumber: maskedNumber,
           courtAcronym,
           type: 'Intimação',
+          className: null,
         },
         {
           availableAt: '2026-11-24',
@@ -353,6 +356,7 @@ describe('GET /comunicacoes', () => {
           processNumber: maskedNumber,
           courtAcronym,
           type: 'Intimação',
+          className: null,
         },
       ],
       page: 1,
@@ -455,6 +459,7 @@ describe('GET /comunicacoes', () => {
           processNumber: maskedNumber,
           courtAcronym,
           type: 'Intimação',
+          className: null,
         },
       ],
       page: 1,
