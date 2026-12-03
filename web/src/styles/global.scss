@@ -2,6 +2,11 @@
 @use 'reset';
 @use 'typography';
 
+:root {
+  --skeleton-base: #{vars.$color-skeleton-base};
+  --skeleton-highlight: #{vars.$color-skeleton-highlight};
+}
+
 body {
   background-color: vars.$color-background;
 }
@@ -39,6 +44,16 @@ body {
 .button-primary {
   color: #ffffff;
   background-color: vars.$color-primary;
+}
+
+.button-secondary {
+  color: vars.$color-text-primary;
+  background-color: vars.$color-surface;
+  border: 1px solid vars.$color-border;
+}
+
+.button-secondary:hover:not(:disabled, [aria-busy='true']) {
+  background-color: color-mix(in srgb, vars.$color-text-primary 5%, vars.$color-surface);
 }
 
 .input:disabled,

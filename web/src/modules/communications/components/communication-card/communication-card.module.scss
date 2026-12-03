@@ -1,0 +1,163 @@
+@use '../../../../styles/variables' as vars;
+
+.card {
+  display: grid;
+  grid-template-areas:
+    'process date'
+    'court type'
+    'recipients recipients'
+    'content content';
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto auto auto minmax(0, 1fr);
+  gap: 10px 16px;
+  min-width: 0;
+  height: 293px;
+  padding: 23px;
+  background-color: vars.$color-surface;
+  border: 1px solid vars.$color-border;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+.fields {
+  display: contents;
+}
+
+.field {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 2px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  color: vars.$color-text-secondary;
+  font-size: 14px;
+  font-weight: vars.$font-weight-bold;
+  line-height: 18px;
+}
+
+.label svg {
+  flex-shrink: 0;
+}
+
+.value,
+.excerpt {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+  -webkit-box-orient: vertical;
+}
+
+.value {
+  color: vars.$color-text-primary;
+  margin: 0;
+  font-size: 16px;
+  line-height: 22px;
+  -webkit-line-clamp: 2;
+}
+
+.process { grid-area: process; }
+.court { grid-area: court; }
+.type { grid-area: type; }
+.recipients { grid-area: recipients; }
+
+.date {
+  grid-area: date;
+  padding-right: 106px;
+}
+
+.summary {
+  z-index: 0;
+  grid-area: date;
+  align-self: start;
+  justify-self: end;
+}
+
+.summaryButton {
+  gap: 5px;
+  height: 32px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+.processButton {
+  display: inline;
+  padding: 0;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.processButton:hover {
+  text-decoration: underline;
+}
+
+.processButton:focus-visible {
+  outline-offset: -2px;
+}
+
+.content {
+  grid-area: content;
+}
+
+.content .value {
+  display: block;
+  container: excerpt / size;
+}
+
+.excerpt {
+  -webkit-line-clamp: 1;
+}
+
+// Each complete 22px line can be shown before applying multiline ellipsis.
+@for $lines from 2 through 10 {
+  @container excerpt (height >= #{$lines * 22px}) {
+    .excerpt {
+      -webkit-line-clamp: $lines;
+    }
+  }
+}
+
+.placeholder {
+  display: block;
+}
+
+@media (width < 1024px) {
+  .card {
+    height: 312px;
+  }
+}
+
+@media (width < 768px) {
+  .card {
+    grid-template-areas: 'summary' 'process' 'date' 'court' 'type' 'recipients' 'content';
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(6, auto) minmax(0, 1fr);
+    height: 489px;
+  }
+
+  .summary {
+    grid-area: summary;
+    justify-self: start;
+  }
+
+  .date {
+    padding-right: 0;
+  }
+}
+
+@media (width <= 360px) {
+  .card {
+    height: 507px;
+  }
+}

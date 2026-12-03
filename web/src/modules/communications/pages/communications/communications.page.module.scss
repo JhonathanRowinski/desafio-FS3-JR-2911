@@ -3,6 +3,9 @@
 .page {
   display: grid;
   gap: 16px;
+  width: 100%;
+  max-width: 1800px;
+  margin-inline: auto;
   isolation: isolate;
 }
 
@@ -49,6 +52,50 @@
 
 .filterAnchor[data-popup-placement='above'] > :global(.filter-popup) {
   inset-block: auto calc(100% + var(--filter-popup-gap, 4px));
+}
+
+.results,
+.list {
+  display: grid;
+  min-width: 0;
+}
+
+.list {
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.loadingStatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+.loadMore {
+  display: inline-grid;
+  justify-self: center;
+  margin-top: 16px;
+  font-size: 14px;
+}
+
+.loadMore > * {
+  grid-area: 1 / 1;
+  justify-self: center;
+}
+
+.loadMoreLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.loadMore[aria-busy='true'] .loadMoreLabel {
+  visibility: hidden;
 }
 
 @media (width <= 768px) {
