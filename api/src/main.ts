@@ -9,9 +9,15 @@ import { configureValidation } from './config/validation.config';
  */
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create(AppModule);
+
+  app.enableCors({
+    origin: process.env.CORS_ORIGIN,
+  });
+
   configureValidation(app);
   configureSwagger(app);
   app.enableShutdownHooks();
+
   await app.listen(process.env.PORT ?? 3000);
 }
 
