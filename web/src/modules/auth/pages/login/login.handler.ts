@@ -27,7 +27,8 @@ export async function login(
     const apiError = getApiError(error);
 
     if (apiError?.statusCode === 401) {
-      return apiError.message;
+      const msgDetail = apiError.detail ? ` ${apiError.detail}` : '';
+      return apiError.message + msgDetail;
     }
 
     return 'Não foi possível entrar. Tente novamente.';

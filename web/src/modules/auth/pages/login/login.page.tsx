@@ -1,4 +1,4 @@
-import { Eye, EyeOff } from 'lucide-react';
+import { Eye, EyeOff, LoaderCircle, TriangleAlert } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { Link, useNavigate } from 'react-router';
@@ -7,13 +7,21 @@ import { isValidEmail } from '../../../../shared/utils/email.validator';
 import { login } from './login.handler';
 import styles from './login.page.module.scss';
 
-/** Field messages shared by individual blur validation and full submission validation. */
+/**
+ * Represents validation messages associated with login fields,
+ * allowing individual field validation and full form submission
+ * to share the same feedback structure.
+ */
 type LoginFieldErrors = Partial<Record<'email' | 'password', string>>;
 
 /**
- * Applies the login email requirements after blur and before submission.
+ * Applies the login email requirements during field blur and form
+ * submission, using the shared email validator to maintain consistency
+ * across the application's authentication forms.
+ *
  * @param email Email entered in the form, which may include surrounding whitespace.
- * @returns A field message when the email is missing or invalid.
+ * @returns A validation message when the email is missing or invalid;
+ * otherwise, undefined.
  */
 function validateEmail(email: string): string | undefined {
   const value = email.trim();
@@ -50,10 +58,13 @@ function validatePassword(password: string): string | undefined {
 }
 
 /**
- * Collects validation messages for both credentials, including untouched fields.
+ * Consolidates the individual field validations during form submission,
+ * including fields the user has not interacted with, to ensure that
+ * authentication starts only when all form requirements are satisfied.
+ *
  * @param email Email collected from the form.
  * @param password Original password collected from the form.
- * @returns Field messages used to decide whether authentication can start.
+ * @returns Validation messages used to determine whether authentication can proceed.
  */
 function validateForm(email: string, password: string): LoginFieldErrors {
   return {
@@ -63,38 +74,71 @@ function validateForm(email: string, password: string): LoginFieldErrors {
 }
 
 /**
- * Presents the login form, validates credentials on blur and submit, and displays the
- * outcome returned by the authentication handler. The inputs retain their own values.
+ * Presents the login form and coordinates field validation,
+ * submission feedback, and interaction with the authentication handler.
+ *
+ * Keeps credential values within native form inputs and delegates
+ * authentication and subsequent navigation to the handler, keeping
+ * session management and API error handling outside the presentation layer.
  */
 export default function LoginPage() {
-    /** Provides client-side navigation to complete the authentication flow. */
+  /**
+   * Provides the client-side navigation function required by the
+   * authentication handler to redirect the user after a successful login.
+   */
   const navigate = useNavigate();
 
   /**
-   * Controls the visibility of the password in the login form.
+   * Controls the visibility of the password field, allowing the
+   * user to review the credential before authentication without modifying
+   * its underlying value.
    */
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
 
-  /** Drives loading feedback and prevents edits while the submitted credentials are in use. */
+  /**
+   * Controls the visual loading state throughout authentication,
+   * displaying the submission spinner and preventing changes to
+   * the credentials while the operation is in progress.
+   */
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  /** Keeps field feedback visible until that field is validated again. */
+  /**
+   * Stores validation messages associated with individual form fields,
+   * keeping their feedback visible until the corresponding validation
+   * is executed again during field blur or form submission.
+   */
   const [fieldErrors, setFieldErrors] = useState<LoginFieldErrors>({});
 
-  /** Holds the presentation message from a failed login attempt. */
+  /**
+   * Stores the user-facing message returned by the authentication handler
+   * when a login attempt fails, keeping HTTP error details outside
+   * the presentation layer.
+   */
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  /** Blocks concurrent submissions before React commits the loading state. */
+  /**
+   * Provides a synchronous submission lock that prevents concurrent
+   * authentication attempts before React commits the visual loading state.
+   */
   const submissionInProgress = useRef(false);
 
-  /** Clears the previous login failure once the user begins editing credentials. */
+  /**
+   * Clears feedback from the previous authentication attempt when the user
+   * edits the form or initiates a new submission, preventing outdated
+   * messages from remaining visible.
+   */
   function clearAuthenticationError(): void {
     setErrorMessage(null);
   }
 
   /**
-   * Revalidates the field that lost focus and preserves the other field's feedback.
-   * @param field Field whose value was committed by leaving the input.
+   * Validates the field that lost focus while preserving unrelated
+   * validation messages.
+   *
+   * Reuses the individual field validators to maintain consistent
+   * validation rules between field blur and full form submission.
+   *
+   * @param field Field whose input lost focus.
    * @param value Current value of the blurred input.
    */
   function validateFieldOnBlur(field: keyof LoginFieldErrors, value: string): void {
@@ -104,9 +148,19 @@ export default function LoginPage() {
   }
 
   /**
-   * Collects credentials from the native form, validates both fields, and delegates login.
-   * Owns the submission lock and loading feedback until the handler finishes.
-   * @param event Form event used to read the uncontrolled inputs and prevent native navigation.
+   * Coordinates form submission by collecting credentials, validating
+   * all fields, and delegating authentication to the login handler.
+   *
+   * Prevents invalid form values from reaching the authentication flow
+   * and maintains the submission lock and loading state until the
+   * handler completes the operation.
+   *
+   * Provides the navigation function required by the handler and displays
+   * any returned failure message without exposing authentication or HTTP
+   * implementation details to the presentation layer.
+   *
+   * @param event Form submission event used to collect credentials
+   * and prevent the browser's default submission behavior.
    */
   async function handleSubmit(event: SubmitEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -213,6 +267,11 @@ export default function LoginPage() {
 
         {errorMessage && (
           <div className={styles.formError} role="alert">
+            <TriangleAlert
+              className={styles.formErrorIcon}
+              size={20}
+              aria-hidden="true"
+            />
             <p>{errorMessage}</p>
           </div>
         )}
@@ -221,8 +280,14 @@ export default function LoginPage() {
           type="submit"
           className={`button button-primary ${styles.submitButton}`}
           disabled={isSubmitting}
+          aria-busy={isSubmitting}
+          aria-label={isSubmitting ? 'Entrando…' : undefined}
         >
-          {isSubmitting ? 'Entrando…' : 'Entrar'}
+          {isSubmitting ? (
+            <LoaderCircle className="button-spinner" size={16} strokeWidth={1.5} aria-hidden="true" />
+          ) : (
+            'Entrar'
+          )}
         </button>
       </form>
 
