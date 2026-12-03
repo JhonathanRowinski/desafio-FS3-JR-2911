@@ -66,8 +66,7 @@ export default function ProcessDetailsPage() {
   const activeRequestRef = useRef<AbortController | null>(null);
 
   /**
-   * Provides access to the page's scrollable content region
-   * for repositioning the listing after successful pagination.
+   * Locates the layout's scrollable region for route entry and pagination.
    */
   const pageRef = useRef<HTMLElement>(null);
 
@@ -231,6 +230,18 @@ export default function ProcessDetailsPage() {
     },
     [showError],
   );
+
+  /**
+   * MainLayout keeps its scrollable container mounted across routes, retaining
+   * the previous page's position. Reset it before paint when opening details
+   * or switching process numbers within the same page instance.
+   */
+  useLayoutEffect(() => {
+    pageRef.current?.parentElement?.scrollTo({
+      top: 0,
+      behavior: 'instant',
+    });
+  }, [processNumber]);
 
   /**
    * Retrieves the first page whenever the process route changes,

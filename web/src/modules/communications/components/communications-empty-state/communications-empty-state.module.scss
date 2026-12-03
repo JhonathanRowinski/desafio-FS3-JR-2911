@@ -2,10 +2,9 @@
 
 .emptyState {
   display: grid;
-  align-content: center;
   justify-items: center;
   gap: 8px;
-  min-height: 120px;
+  padding: 16px 12px 32px;
   color: vars.$color-text-primary;
   text-align: center;
 }
@@ -13,18 +12,20 @@
 .icon {
   display: grid;
   place-items: center;
-  width: 48px;
-  height: 48px;
+  width: 68px;
+  height: 68px;
+  margin-bottom: 12px;
   background-color: vars.$color-surface-muted;
-  border-radius: 50%;
+  border-radius: 18px;
 }
 
 .emptyState h2 {
-  font-size: 16px;
+  font-size: 15px;
   font-weight: vars.$font-weight-bold;
 }
 
 .emptyState p {
+  max-width: 400px;
   color: vars.$color-text-secondary;
-  font-size: 14px;
+  font-size: 15px;
 }

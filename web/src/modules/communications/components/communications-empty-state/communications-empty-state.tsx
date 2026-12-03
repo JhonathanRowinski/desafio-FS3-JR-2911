@@ -7,10 +7,13 @@ export function CommunicationsEmptyState() {
   return (
     <div className={styles.emptyState}>
       <span className={styles.icon}>
-        <Search size={24} aria-hidden="true" />
+        <Search size={32} aria-hidden="true" />
       </span>
       <h2>Nenhuma comunicação encontrada</h2>
-      <p>Tente ajustar os filtros para encontrar outras comunicações.</p>
+      <p>
+        Não encontramos resultados para os filtros aplicados. Tente ajustar
+        os critérios de busca.
+      </p>
     </div>
   );
 }
