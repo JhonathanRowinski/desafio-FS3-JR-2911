@@ -1,0 +1,58 @@
+@use '../../../../styles/variables' as vars;
+
+.page {
+  display: grid;
+  gap: 16px;
+  isolation: isolate;
+}
+
+.heading,
+.filters {
+  padding: 23px;
+  background-color: vars.$color-surface;
+  border: 1px solid vars.$color-border;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+.heading {
+  display: grid;
+  align-content: center;
+  gap: 5px;
+  min-height: 99px;
+}
+
+.heading h1 {
+  font-size: 20px;
+  font-weight: vars.$font-weight-bold;
+  line-height: 24px;
+}
+
+.heading p {
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
+  min-height: 84px;
+  container: filters / inline-size;
+}
+
+.filterAnchor {
+  position: relative;
+  min-width: 0;
+}
+
+.filterAnchor[data-popup-placement='above'] > :global(.filter-popup) {
+  inset-block: auto calc(100% + var(--filter-popup-gap, 4px));
+}
+
+@media (width <= 768px) {
+  .filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

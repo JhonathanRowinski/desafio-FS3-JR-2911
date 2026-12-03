@@ -1,0 +1,141 @@
+@use '../../../../styles/variables' as vars;
+
+.control {
+  gap: 2px;
+  padding: 0;
+}
+
+.trigger {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: 8px;
+  min-width: 0;
+  padding-inline: 12px;
+  color: inherit;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+.trigger + button {
+  margin-inline-end: 4px;
+}
+
+.trigger:focus-visible {
+  outline-offset: -2px;
+}
+
+.calendar {
+  inset-inline-end: 0;
+  width: min(496px, 100cqi);
+  padding: 14px;
+  background-color: vars.$color-surface;
+}
+
+.picker {
+  --rdp-accent-color: #{vars.$color-success};
+  --rdp-today-color: #{vars.$color-text-primary};
+  --rdp-day-height: 32px;
+  --rdp-day_button-height: 32px;
+  --rdp-day_button-border: 0;
+  --rdp-day_button-border-radius: 4px;
+  --rdp-selected-border: 0;
+  --rdp-nav-height: 34px;
+  --rdp-nav_button-height: 32px;
+  --rdp-nav_button-width: 32px;
+  --rdp-range_middle-background-color: #{vars.$color-surface-muted};
+  --rdp-range_middle-color: #{vars.$color-text-primary};
+
+  color: vars.$color-text-primary;
+  font-size: 13px;
+  font-weight: vars.$font-weight-regular;
+}
+
+.picker :global(.rdp-months) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  max-width: none;
+}
+
+.picker :global(.rdp-month_caption) {
+  justify-content: center;
+  margin-block-end: 12px;
+  font-size: 13px;
+  font-weight: vars.$font-weight-regular;
+}
+
+.picker :global(.rdp-nav) {
+  inset-inline: 0;
+  z-index: 2;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.picker :global(.rdp-button_previous),
+.picker :global(.rdp-button_next) {
+  background-color: vars.$color-surface;
+  border: 1px solid vars.$color-border;
+  border-radius: 8px;
+  pointer-events: auto;
+}
+
+.picker :global(.rdp-button_previous:hover),
+.picker :global(.rdp-button_next:hover),
+.picker :global(.rdp-day:not(.rdp-selected) .rdp-day_button:hover) {
+  background-color: vars.$color-hover;
+}
+
+.picker :global(.rdp-month_grid) {
+  width: 100%;
+  table-layout: fixed;
+}
+
+.picker :global(.rdp-weekday) {
+  height: 32px;
+  padding: 0;
+  color: vars.$color-text-secondary;
+  font-size: 11px;
+  font-weight: vars.$font-weight-regular;
+  opacity: 1;
+}
+
+.picker :global(.rdp-day) {
+  width: auto;
+  height: 32px;
+}
+
+.picker :global(.rdp-day_button) {
+  width: 100%;
+}
+
+.picker :global(.rdp-day_button:focus-visible) {
+  outline-offset: -2px;
+}
+
+.picker :global(.rdp-selected) {
+  font-size: inherit;
+  font-weight: inherit;
+}
+
+.picker :global(.rdp-selected:not(.rdp-range_middle):not(.rdp-outside) .rdp-day_button) {
+  color: vars.$color-background;
+  background-color: vars.$color-success;
+}
+
+.picker :global(.rdp-outside),
+.picker :global(.rdp-outside .rdp-day_button) {
+  color: vars.$color-text-muted;
+  background: transparent;
+  opacity: 1;
+}
+
+@container filters (width < 496px) {
+  .picker :global(.rdp-months) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

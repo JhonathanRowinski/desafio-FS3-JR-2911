@@ -1,0 +1,40 @@
+@use '../../../../styles/variables' as vars;
+
+.search {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+}
+
+.control {
+  gap: 4px;
+  padding-inline: 6px;
+}
+
+.control[data-invalid='true'] {
+  border-color: vars.$error-color;
+}
+
+.control:has(.searchInput:focus-visible) {
+  outline: 2px solid vars.$color-primary;
+  outline-offset: 2px;
+}
+
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  color: inherit;
+  background: transparent;
+  border: 0;
+}
+
+.searchInput::placeholder {
+  color: vars.$color-text-secondary;
+  text-overflow: ellipsis;
+}
+
+.searchInput:focus-visible {
+  outline: none;
+}
