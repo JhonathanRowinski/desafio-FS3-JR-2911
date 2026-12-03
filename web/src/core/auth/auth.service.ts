@@ -26,4 +26,11 @@ export const authService = {
   async register(credentials: RegisterRequestDto): Promise<void> {
     await authRepository.register(credentials);
   },
+
+  /**
+   * Ends the current session through the shared store so route guards react to logout.
+   */
+  logout(): void {
+    authSession.clearSession();
+  },
 };

@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { lazy, Suspense } from 'react';
 import { Navigate, useRoutes } from 'react-router';
 import type { RouteObject } from 'react-router';
 
@@ -17,6 +17,8 @@ function RootRedirect() {
   return <Navigate to={isAuthenticated ? '/comunicacoes' : '/login'} replace />;
 }
 
+const MainLayout = lazy(() => import('../../layouts/main/main.layout'));
+
 /** Composes feature-owned routes under the application-wide navigation guards. */
 const appRoutes: RouteObject[] = [
   { path: '/', element: <RootRedirect /> },
@@ -26,7 +28,9 @@ const appRoutes: RouteObject[] = [
   },
   {
     element: <ProtectedRoute />,
-    children: [...communicationsRoutes, ...processesRoutes],
+    children: [
+      { element: <MainLayout />, children: [...communicationsRoutes, ...processesRoutes] },
+    ],
   },
   { path: '*', element: <Navigate to="/" replace /> },
 ];

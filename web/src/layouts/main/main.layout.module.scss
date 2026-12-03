@@ -1,0 +1,230 @@
+@use '../../styles/variables' as vars;
+
+.layout {
+  --header-height: 64px;
+  --sidebar-width: 72px;
+  --sidebar-transition-duration: 200ms;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: 0 minmax(0, 1fr);
+  grid-template-rows: var(--header-height) minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: vars.$color-background;
+  transition: grid-template-columns var(--sidebar-transition-duration) ease;
+}
+
+.sidebarOpen {
+  grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+}
+
+.header {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  grid-column: 1 / -1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-inline: 16px;
+  background-color: vars.$color-surface;
+  border-bottom: 1px solid vars.$color-border;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.iconButton,
+.userButton,
+.logoutButton {
+  color: vars.$color-text-primary;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+}
+
+.iconButton:hover,
+.userButton:hover,
+.logoutButton:hover {
+  background-color: rgb(0 0 0 / 4%);
+}
+
+.iconButton {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: vars.$control-height;
+  height: vars.$control-height;
+  padding: 0;
+  cursor: pointer;
+}
+
+.logo {
+  position: relative;
+  width: 128px;
+  min-width: 0;
+}
+
+// Use the original PNG on light backgrounds with the same wordmark treatment as AuthLayout.
+.logo img {
+  display: block;
+  width: 100%;
+  height: auto;
+  clip-path: inset(0 84% 0 0);
+}
+
+.logo::after {
+  position: absolute;
+  inset: 0;
+  background-color: #002052;
+  clip-path: inset(0 0 0 16%);
+  mask: url('../../assets/images/juscash-logo.png') center / contain no-repeat;
+  content: '';
+}
+
+.userMenuContainer {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.userButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding-inline: 4px;
+  cursor: pointer;
+}
+
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  background-color: rgb(0 0 0 / 8%);
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: vars.$font-weight-bold;
+}
+
+.userMenu {
+  position: absolute;
+  inset-block-start: calc(100% + 16px);
+  inset-inline-end: 0;
+  width: 136px;
+  max-width: calc(100vw - 24px);
+  padding: 4px;
+  background-color: vars.$color-surface;
+  border: 1px solid vars.$color-border;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 8%);
+}
+
+.logoutButton {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: vars.$control-height;
+  padding-inline: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.sidebar {
+  display: flex;
+  grid-column: 1;
+  grid-row: 2;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding-block: 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  visibility: hidden;
+  background-color: vars.$color-surface;
+  border-right: 1px solid vars.$color-border;
+  transition: visibility 0s linear var(--sidebar-transition-duration);
+}
+
+.sidebarOpen .sidebar {
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.sidebarOverlay {
+  display: none;
+}
+
+.content {
+  grid-column: 2;
+  grid-row: 2;
+  min-width: 0;
+  min-height: 0;
+  padding: 24px;
+  overflow: auto;
+}
+
+@media (width < 768px) {
+  .layout,
+  .sidebarOpen {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .sidebar {
+    position: absolute;
+    grid-area: auto;
+    inset-block: var(--header-height) 0;
+    inset-inline-start: 0;
+    z-index: 2;
+    width: var(--sidebar-width);
+    transform: translateX(-100%);
+    transition:
+      transform var(--sidebar-transition-duration) ease,
+      visibility 0s linear var(--sidebar-transition-duration);
+  }
+
+  .sidebarOpen .sidebar {
+    transform: translateX(0);
+  }
+
+  .sidebarOverlay {
+    position: absolute;
+    inset: var(--header-height) 0 0;
+    z-index: 1;
+    display: block;
+    visibility: hidden;
+    background-color: rgb(0 0 0 / 25%);
+    opacity: 0;
+    pointer-events: none;
+    transition:
+      opacity var(--sidebar-transition-duration) ease,
+      visibility 0s linear var(--sidebar-transition-duration);
+  }
+
+  .sidebarOpen .sidebarOverlay {
+    visibility: visible;
+    opacity: 0.7;
+    pointer-events: auto;
+    transition-delay: 0s;
+  }
+
+  .content {
+    grid-column: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .layout,
+  .sidebar,
+  .sidebarOverlay {
+    transition: none;
+  }
+}
