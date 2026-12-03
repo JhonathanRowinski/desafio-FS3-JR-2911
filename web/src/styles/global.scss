@@ -56,6 +56,31 @@ body {
   background-color: color-mix(in srgb, vars.$color-text-primary 5%, vars.$color-surface);
 }
 
+.button-summary {
+  gap: 5px;
+  height: 32px;
+  padding-inline: 10px;
+  font-size: 13px;
+}
+
+.final-judgment-badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 4px 8px;
+  color: vars.$color-final-judgment-text;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+  background-color: vars.$color-final-judgment-background;
+  border-radius: 4px;
+}
+
+.final-judgment-badge svg {
+  flex-shrink: 0;
+}
+
 .input:disabled,
 .button:disabled {
   opacity: 0.7;

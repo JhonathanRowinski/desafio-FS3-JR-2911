@@ -1,0 +1,50 @@
+@use '../../../styles/variables' as vars;
+
+.paginator {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.control {
+  gap: 4px;
+  min-width: vars.$control-height;
+  padding-inline: 8px;
+  color: vars.$color-text-primary;
+  font-size: 14px;
+  background: transparent;
+  border: 1px solid transparent;
+}
+
+.control:hover:not(:disabled) {
+  background-color: vars.$color-hover;
+}
+
+.control:disabled {
+  color: vars.$color-text-muted;
+  opacity: 1;
+}
+
+.control[aria-current='page'] {
+  color: vars.$color-text-primary;
+  background-color: vars.$color-surface;
+  border-color: vars.$color-border;
+  cursor: default;
+}
+
+.gap {
+  padding-inline: 3px;
+  color: vars.$color-text-secondary;
+}
+
+@media (width < 430px) {
+  .paginator {
+    gap: 2px;
+  }
+
+  .directionLabel {
+    display: none;
+  }
+}

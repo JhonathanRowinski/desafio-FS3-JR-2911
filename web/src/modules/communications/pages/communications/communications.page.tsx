@@ -1,6 +1,9 @@
 import { isCancel } from 'axios';
 import { ChevronDown, LoaderCircle } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router';
+
+import { useErrorToast } from '../../../../shared/hooks/use-error-toast';
 
 import { CommunicationCard } from '../../components/communication-card/communication-card';
 import { CommunicationsEmptyState } from '../../components/communications-empty-state/communications-empty-state';
@@ -17,37 +20,50 @@ import styles from './communications.page.module.scss';
 
 /**
  * Represents the outcome of a communications search, distinguishing
- * successfully retrieved results from request failures.
+ * successful results from initial and incremental request failures.
  */
 type SearchResult =
   | {
+      /** Indicates that the search successfully retrieved results. */
       status: 'success';
+
+      /** Contains the communications and pagination metadata currently available. */
       data: CommunicationsPageResult;
+
+      /** Stores an incremental failure without discarding previous results. */
       incrementalError?: unknown;
     }
   | {
+      /** Indicates that the initial or filtered search failed. */
       status: 'error';
+
+      /** Preserves the original cause of the unsuccessful search. */
       error: unknown;
     };
 
 /**
- * Defines the number of communication card placeholders displayed
- * while the initial or filtered search is being processed.
+ * Defines the number of card placeholders displayed
+ * during initial and filtered queries.
  */
 const SKELETON_COUNT = 3;
 
 /**
- * Coordinates the communications search, applied filters and incremental
- * loading, presenting the appropriate visual state for each query outcome.
- *
- * Keeps retrieved results associated with the currently applied criteria,
- * preventing obsolete requests from interfering with the active search.
+ * Presents the communications listing and coordinates search filters,
+ * loading states and incremental pagination, delegating data retrieval
+ * and contextual error handling to the communications handler.
  */
 export default function CommunicationsPage() {
+  const navigate = useNavigate();
+
   /**
-   * Stores the criteria effectively applied to the communications search,
-   * preserving independent filter selections until they are replaced
-   * or explicitly cleared by the user.
+   * Provides the global error presentation callback used by
+   * the handler to report unexpected query failures.
+   */
+  const { showError } = useErrorToast();
+
+  /**
+   * Stores the applied search criteria, preserving independent
+   * filter selections until they are replaced or cleared.
    */
   const [filters, setFilters] = useState<CommunicationsFilters>({
     processNumber: null,
@@ -56,29 +72,26 @@ export default function CommunicationsPage() {
   });
 
   /**
-   * Stores the outcome of the current communications search,
-   * distinguishing successful results and request failures from
-   * an initial or filtered query that is still in progress.
+   * Stores the current search outcome, distinguishing successful
+   * results and request failures from queries still in progress.
    */
   const [result, setResult] = useState<SearchResult | null>(null);
 
   /**
-   * Controls the loading feedback for incremental queries,
-   * preserving previously retrieved communications while
-   * additional results are requested.
+   * Controls incremental loading feedback while preserving
+   * previously retrieved communications.
    */
   const [isLoadingMore, setIsLoadingMore] = useState(false);
 
   /**
-   * Holds the controller associated with the active request,
-   * allowing obsolete queries to be cancelled immediately and
-   * preventing concurrent incremental requests before React re-renders.
+   * Holds the active request controller to cancel obsolete queries
+   * and prevent concurrent requests before React re-renders.
    */
   const activeRequestRef = useRef<AbortController | null>(null);
 
   /**
    * Coordinates filter popup visibility, positioning and dismissal,
-   * ensuring that court and date range selection remain mutually exclusive.
+   * keeping court and date range selection mutually exclusive.
    */
   const {
     activeFilter,
@@ -91,27 +104,27 @@ export default function CommunicationsPage() {
   } = useFilterPopup();
 
   /**
-   * Retrieves the successful search data used to render the communications
-   * and determine whether additional pages are available.
+   * Retrieves successful search data for rendering the listing
+   * and determining pagination availability.
    */
   const searchData = result?.status === 'success'
     ? result.data
     : null;
 
   /**
-   * Determines whether the current search is awaiting its first page,
-   * allowing loading placeholders to replace the previous results.
+   * Determines whether the search is awaiting its first page,
+   * controlling the presentation of loading placeholders.
    */
   const isLoading = result === null;
 
   /**
-   * Indicates whether the successful search contains communications
-   * available for presentation.
+   * Indicates whether the successful search contains
+   * communications available for presentation.
    */
   const hasResults = Boolean(searchData?.communications.length);
 
   /**
-   * Determines whether additional communications can be requested
+   * Determines whether additional communications can be retrieved
    * using the pagination metadata returned by the backend.
    */
   const hasMore =
@@ -120,11 +133,12 @@ export default function CommunicationsPage() {
     searchData.currentPage < searchData.totalPages;
 
   /**
-   * Retrieves the first page when the component mounts or the applied
-   * filters change, replacing the results associated with the previous search.
+   * Retrieves the first page when the component mounts or the
+   * applied filters change, replacing the previous search results.
    *
-   * Cancels active requests during effect cleanup to prevent obsolete
-   * responses from interfering with subsequent searches or unmounted components.
+   * Cancels active requests during cleanup to prevent obsolete
+   * responses from interfering with subsequent searches or
+   * unmounted components.
    */
   useEffect(() => {
     const controller = new AbortController();
@@ -132,8 +146,9 @@ export default function CommunicationsPage() {
     activeRequestRef.current = controller;
 
     /**
-     * Executes the first-page query and stores its outcome only while
-     * the request remains associated with the active search.
+     * Executes the first-page query and stores its outcome only
+     * while the request remains associated with the active search,
+     * delegating contextual error feedback to the handler.
      */
     async function loadFirstPage(): Promise<void> {
       try {
@@ -141,6 +156,7 @@ export default function CommunicationsPage() {
           filters,
           1,
           controller.signal,
+          showError,
         );
 
         if (!controller.signal.aborted) {
@@ -169,14 +185,12 @@ export default function CommunicationsPage() {
       activeRequestRef.current?.abort();
       activeRequestRef.current = null;
     };
-  }, [filters]);
+  }, [filters, showError]);
 
   /**
-   * Applies updated search criteria and invalidates the previous query,
-   * preparing the listing to retrieve the first page of the new search.
-   *
-   * Preserves filters that were not modified and allows an explicit
-   * submission of the same process number to trigger a new query.
+   * Invalidates the previous query and applies updated search criteria,
+   * preserving unchanged filters and restarting pagination from
+   * the first page.
    *
    * @param changes Filter values replacing their previously applied criteria.
    */
@@ -195,8 +209,8 @@ export default function CommunicationsPage() {
   }
 
   /**
-   * Applies or removes the process number filter while preserving
-   * the remaining criteria associated with the communications search.
+   * Applies or removes the process number filter while
+   * preserving the remaining search criteria.
    *
    * @param processNumber Valid CNJ number, or null to remove the filter.
    */
@@ -207,8 +221,8 @@ export default function CommunicationsPage() {
   }
 
   /**
-   * Applies or removes the court filter while preserving
-   * the remaining criteria associated with the communications search.
+   * Applies or removes the court filter while
+   * preserving the remaining search criteria.
    *
    * @param court Selected court acronym, or null to remove the filter.
    */
@@ -217,8 +231,8 @@ export default function CommunicationsPage() {
   }
 
   /**
-   * Applies or removes the publication date interval while preserving
-   * the remaining criteria associated with the communications search.
+   * Applies or removes the publication date interval
+   * while preserving the remaining search criteria.
    *
    * @param dateRange Complete date interval, or null to remove the filter.
    */
@@ -227,12 +241,15 @@ export default function CommunicationsPage() {
   }
 
   /**
-   * Retrieves the next page using the currently applied filters
-   * and appends its communications to the existing list.
+   * Retrieves the next page using the applied filters and appends
+   * its communications to the existing list.
    *
-   * Advances pagination only after a successful response, preserving
-   * previously retrieved results and allowing another attempt when
-   * an incremental request fails.
+   * Prevents concurrent requests and advances pagination only after
+   * a successful response, preserving previous results when a request
+   * fails and allowing the user to retry the same page.
+   *
+   * Delegates contextual error feedback to the handler while retaining
+   * responsibility for the listing and loading states.
    */
   async function handleLoadMore(): Promise<void> {
     if (!searchData || !hasMore || activeRequestRef.current) {
@@ -250,6 +267,7 @@ export default function CommunicationsPage() {
         filters,
         searchData.currentPage + 1,
         controller.signal,
+        showError,
       );
 
       if (!controller.signal.aborted) {
@@ -279,6 +297,14 @@ export default function CommunicationsPage() {
         setIsLoadingMore(false);
       }
     }
+  }
+
+  /**
+   * Opens the details route for the process selected in the listing.
+   * @param processNumber Formatted CNJ number provided by the selected card.
+   */
+  function handleCommunicationSelect(processNumber: string): void {
+    navigate(`/processos/${encodeURIComponent(processNumber)}`);
   }
 
   return (
@@ -347,7 +373,10 @@ export default function CommunicationsPage() {
           <ul className={styles.list} role="list">
             {searchData.communications.map((communication, index) => (
               <li key={index}>
-                <CommunicationCard communication={communication} />
+                <CommunicationCard
+                  communication={communication}
+                  onSelect={handleCommunicationSelect}
+                />
               </li>
             ))}
           </ul>

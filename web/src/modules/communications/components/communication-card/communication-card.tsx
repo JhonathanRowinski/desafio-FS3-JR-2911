@@ -3,6 +3,7 @@ import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import Skeleton from 'react-loading-skeleton';
 
+import { formatCivilDateForDisplay } from '../../../../shared/utils/civil-date.formatter';
 import type { CommunicationModel } from '../../pages/models/communication.model';
 import styles from './communication-card.module.scss';
 
@@ -34,7 +35,7 @@ export function CommunicationCard({ isLoading, communication, onSelect }: Commun
     ? `${communication.processNumber} - ${communication.className}`
     : communication?.processNumber;
 
-  const dateLabel = communication?.availableAt.split('-').reverse().join('/');
+  const dateLabel = communication && formatCivilDateForDisplay(communication.availableAt);
   const recipients = communication?.recipients.join(', ');
 
   /**
@@ -82,7 +83,7 @@ export function CommunicationCard({ isLoading, communication, onSelect }: Commun
       <div className={styles.summary}>
         {isLoading ? <Skeleton width={92} height={32} /> : (
           <button
-            className={`button button-secondary ${styles.summaryButton}`}
+            className="button button-secondary button-summary"
             type="button"
             aria-disabled="true"
           >

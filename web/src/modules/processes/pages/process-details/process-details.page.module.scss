@@ -1,0 +1,143 @@
+@use '../../../../styles/variables' as vars;
+
+.page {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+  max-width: 1800px;
+  margin-inline: auto;
+}
+
+.breadcrumb ol,
+.metadata,
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.breadcrumb ol,
+.breadcrumb li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.breadcrumb {
+  color: vars.$color-text-secondary;
+  font-size: 14px;
+}
+
+.breadcrumb a {
+  color: inherit;
+}
+
+.breadcrumb a:hover {
+  text-decoration: underline;
+}
+
+.breadcrumb [aria-current='page'] {
+  color: vars.$color-text-primary;
+  font-weight: vars.$font-weight-bold;
+}
+
+.header {
+  display: grid;
+  align-content: center;
+  gap: 12px;
+  min-height: 111px;
+  padding: 23px;
+  background-color: vars.$color-surface;
+  border: 1px solid vars.$color-border;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+.titleRow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.titleRow h1 {
+  color: vars.$color-text-primary;
+  font-size: 20px;
+  font-weight: vars.$font-weight-bold;
+  line-height: 26px;
+  overflow-wrap: anywhere;
+}
+
+.titlePlaceholder {
+  width: min(100%, 420px);
+  min-width: 0;
+}
+
+.metadata {
+  display: flex;
+  align-items: flex-start;
+  color: vars.$color-text-primary;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.metadata li {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.metadata li + li {
+  margin-inline-start: 12px;
+  padding-inline-start: 12px;
+  border-inline-start: 1px solid vars.$color-border;
+}
+
+.metadata svg {
+  flex-shrink: 0;
+  margin-block-start: 2px;
+  color: vars.$color-text-secondary;
+}
+
+.movements,
+.list {
+  min-width: 0;
+}
+
+.list {
+  display: grid;
+  gap: 16px;
+}
+
+.empty {
+  padding-block: 24px;
+  color: vars.$color-text-secondary;
+  text-align: center;
+}
+
+.loadingStatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@media (width <= 768px) {
+  .titleRow,
+  .metadata {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .metadata li + li {
+    margin-inline-start: 0;
+    padding-inline-start: 0;
+    border-inline-start: 0;
+  }
+}

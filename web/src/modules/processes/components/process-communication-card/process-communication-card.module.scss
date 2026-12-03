@@ -1,0 +1,107 @@
+@use '../../../../styles/variables' as vars;
+
+.card {
+  display: grid;
+  grid-template-areas: 'date actions' 'recipients recipients' 'content content';
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px 16px;
+  min-width: 0;
+  padding: 23px;
+  background-color: vars.$color-surface;
+  border: 1px solid vars.$color-border;
+  border-radius: 8px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 5%);
+}
+
+.fields {
+  display: contents;
+}
+
+.field {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.date {
+  grid-area: date;
+}
+
+.recipients {
+  grid-area: recipients;
+}
+
+.content {
+  grid-area: content;
+}
+
+.label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: vars.$color-text-secondary;
+  font-size: 14px;
+  font-weight: vars.$font-weight-bold;
+  line-height: 18px;
+}
+
+.label svg {
+  flex-shrink: 0;
+}
+
+.value {
+  min-width: 0;
+  margin: 0;
+  color: vars.$color-text-primary;
+  font-size: 16px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.text {
+  white-space: pre-wrap;
+}
+
+.highlight {
+  color: vars.$color-final-judgment-highlight;
+  font-weight: vars.$font-weight-bold;
+}
+
+.actions {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 8px;
+  min-width: 0;
+}
+
+@media (width < 430px) {
+  .card {
+    grid-template-areas: 'actions' 'date' 'recipients' 'content';
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .actions {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+  }
+
+  .actions :global(.final-judgment-badge) {
+    flex-shrink: 1;
+    min-width: 0;
+  }
+
+  .actions > :last-child {
+    order: -1;
+    margin-inline-end: auto;
+  }
+}
+
+@media (width < 360px) {
+  .actions {
+    flex-wrap: wrap;
+  }
+}

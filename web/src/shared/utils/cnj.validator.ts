@@ -2,13 +2,22 @@
 const processNumberPattern = /^(?:\d{20}|\d{7}-\d{2}\.\d{4}\.\d\.\d{2}\.\d{4})$/;
 
 /**
+ * Accepts the two representations supported by the process details endpoint.
+ * @param value Process identifier from the route or a search field.
+ * @returns Whether the identifier matches the masked or compact CNJ format.
+ */
+export function hasCnjFormat(value: string): boolean {
+  return processNumberPattern.test(value);
+}
+
+/**
  * Checks the CNJ format and the official Modulo 97 Base 10 verification digits
  * before a process number is applied to an application search.
  * @param value Complete process number, with or without the standard mask.
  * @returns Whether the identifier satisfies the format and checksum requirements.
  */
 export function isValidCnj(value: string): boolean {
-  if (!processNumberPattern.test(value)) {
+  if (!hasCnjFormat(value)) {
     return false;
   }
 

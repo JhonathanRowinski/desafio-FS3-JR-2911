@@ -1,6 +1,7 @@
 @use '../../../../styles/variables' as vars;
 
 .card {
+  position: relative;
   display: grid;
   grid-template-areas:
     'process date'
@@ -13,6 +14,7 @@
   min-width: 0;
   height: 293px;
   padding: 23px;
+  isolation: isolate;
   background-color: vars.$color-surface;
   border: 1px solid vars.$color-border;
   border-radius: 8px;
@@ -75,17 +77,10 @@
 }
 
 .summary {
-  z-index: 0;
+  z-index: 1;
   grid-area: date;
   align-self: start;
   justify-self: end;
-}
-
-.summaryButton {
-  gap: 5px;
-  height: 32px;
-  padding-inline: 10px;
-  font-size: 13px;
 }
 
 .processButton {
@@ -98,12 +93,24 @@
   cursor: pointer;
 }
 
+.processButton::after {
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+  content: '';
+}
+
 .processButton:hover {
   text-decoration: underline;
 }
 
 .processButton:focus-visible {
-  outline-offset: -2px;
+  outline: none;
+}
+
+.processButton:focus-visible::after {
+  outline: 2px solid vars.$color-primary;
+  outline-offset: 2px;
 }
 
 .content {
