@@ -1,4 +1,4 @@
-"""Estilos de impressão e fontes do manual técnico."""
+"""Typography and print styles shared by the JusCash documentation."""
 
 from pathlib import Path
 import os
@@ -20,7 +20,7 @@ WHITE = colors.white
 
 
 def fonts():
-    """Use fontes locais incorporáveis; mantenha uma alternativa portátil."""
+    """Register embeddable system fonts, with PDF-native fonts as a fallback."""
     windows = Path(os.environ.get('WINDIR', 'C:/Windows')) / 'Fonts'
     linux = Path('/usr/share/fonts/truetype/dejavu')
     for regular, bold, mono in (

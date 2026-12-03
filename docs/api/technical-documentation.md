@@ -1,6 +1,6 @@
 # 1. Introdução
 A JusCash Comunicações disponibiliza, por HTTP, uma base de comunicações processuais fictícias inspiradas em publicações do Diário de Justiça Eletrônico Nacional. O servidor recebe cadastros e autentica usuários. As rotas protegidas listam tribunais e comunicações e apresentam os detalhes de um processo identificado pelo número CNJ.
-O frontend previsto para o case pode obter o JWT no login, carregar as siglas para o filtro, combinar critérios de busca e navegar entre as movimentações. A API fornece o texto integral armazenado para que a interface decida como exibi-lo. Os dados vêm dos JSON versionados em ~dados/~. A aplicação consulta a base PostgreSQL sem sincronização com o CNJ.
+O frontend usa o JWT obtido no login, permite combinar critérios de busca e abre a consulta das movimentações ao selecionar uma comunicação. A interface usa uma lista de siglas definida no frontend. A API também disponibiliza o catálogo pelo endpoint de tribunais. A API fornece o texto integral armazenado para que a interface decida como exibi-lo. Os dados vêm dos JSON versionados em ~dados/~. A aplicação consulta a base PostgreSQL sem sincronização com o CNJ.
 O escopo documentado compreende cinco endpoints de negócio e a documentação interativa. O resumo com IA e a integração com uma fonte externa de publicações ficam fora do escopo implementado.
 # 2. Stack tecnológica
 As versões exatas das bibliotecas abaixo vêm do ~package-lock.json~. As referências de infraestrutura vêm das imagens do Dockerfile e do Compose. O capítulo 8 discrimina os intervalos aceitos pelos manifests.
@@ -173,6 +173,7 @@ Pesquisa publicações, com filtros combináveis e projeção pública. Exige Be
 | ~availableAt~ | string (date) | Data serializada como YYYY-MM-DD. |
 | ~recipients~ | string[] | Nomes dos destinatários na ordem armazenada; pode ser vazio. |
 | ~content~ / ~type~ | string ou null | Texto integral e tipo da comunicação. Campos presentes, com null quando ausentes no banco. |
+| ~className~ | string ou null | Classe processual associada à comunicação. |
 [codigo]
 GET /comunicacoes?numeroProcesso=83864791420218260432&tribunal=TJSP&pageSize=1
 Authorization: Bearer <JWT>
@@ -180,7 +181,8 @@ Authorization: Bearer <JWT>
 HTTP/1.1 200 OK
 {"items":[{"processNumber":"8386479-14.2021.8.26.0432","courtAcronym":"TJSP",
  "availableAt":"2025-07-16","recipients":["Marcos Oliveira","Mariana Costa"],
- "content":"Texto integral da publicação armazenada.","type":"Edital"}],
+ "content":"Texto integral da publicação armazenada.",
+ "type":"Edital","className":"Cumprimento de sentença"}],
  "page":1,"pageSize":1,"totalItems":3,"totalPages":3}
 [/codigo]
 O campo ~content~ é ilustrativo. A requisição solicita um item por página e o total corresponde às três comunicações do CNJ no seed.

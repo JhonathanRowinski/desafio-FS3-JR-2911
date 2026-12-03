@@ -1,48 +1,89 @@
-"""Gera o PDF A4 a partir do texto, dos estilos e dos diagramas locais."""
+"""Build the JusCash documentation PDFs from their local Markdown sources."""
 
+import argparse
+from dataclasses import dataclass
 from html import escape
 import json
 from math import atan2, cos, sin
 from pathlib import Path
 import re
+import sys
+from tempfile import NamedTemporaryFile
 
 from reportlab.graphics.shapes import Drawing, Line, Polygon, Rect, String
+from reportlab.lib.colors import HexColor
 from reportlab.lib.pagesizes import A4
 from reportlab.pdfbase.pdfmetrics import stringWidth
 from reportlab.platypus import (
-    BaseDocTemplate, Frame, KeepTogether, LongTable, PageBreak, PageTemplate,
+    BaseDocTemplate, Frame, Image, KeepTogether, LongTable, PageBreak, PageTemplate,
     Paragraph, Preformatted, Spacer, Table, TableStyle,
 )
 from reportlab.platypus.tableofcontents import TableOfContents
 
-from estilo import BOLD, BLUE, INK, LINE, MONO, MUTED, NAVY, PALE, PAPER
-from estilo import REGULAR, STYLES, WHITE
+sys.dont_write_bytecode = True
+
+from styles import BOLD, BLUE, INK, LINE, MONO, MUTED, NAVY, PALE, PAPER
+from styles import REGULAR, STYLES, WHITE
 
 
-ROOT = Path(__file__).resolve().parent
+DOCS = Path(__file__).resolve().parents[1]
+LOGO = DOCS.parent / 'web/src/assets/images/juscash-logo.png'
 WIDTH, HEIGHT = A4
 MARGIN = 50
 CONTENT = WIDTH - 2 * MARGIN
 FIGURE = 490
+IMAGE_MAX_HEIGHT = 385
 VERSION = '1.0'
 DATE = '2 de dezembro de 2026'
+BRAND_BLUE = HexColor('#0d4897')
+IMAGE_LINE = re.compile(r'^!\[([^\]]+)\]\(([^)]+)\)$')
+LINK_LINE = re.compile(r'\[([^\]]+)\]\((https?://[^\s)]+)\)')
+
+
+@dataclass(frozen=True)
+class Document:
+    """Local sources, destination and publishing metadata for one PDF."""
+
+    source: Path
+    output: Path
+    title: str
+    subtitle: str
+    diagrams: Path | None = None
+
+
+DOCUMENTS = {
+    'api': Document(
+        DOCS / 'api/technical-documentation.md',
+        DOCS / 'api-technical-documentation.pdf',
+        'Manual Técnico da API',
+        'Arquitetura, contratos HTTP, persistência e operação local',
+        DOCS / 'api/assets/diagrams.json',
+    ),
+    'web': Document(
+        DOCS / 'web/user-manual.md',
+        DOCS / 'web-user-manual.pdf',
+        'Manual do Usuário',
+        'Acompanhamento de comunicações e movimentações processuais',
+    ),
+}
 
 
 def inline(text):
-    """Preserve Markdown inline de código e ênfase ao converter para o PDF."""
-    value = escape(text)
-    value = re.sub(r'~([^~]+)~', r'<font name="' + MONO + r'" color="#163E5D">\1</font>', value)
+    """Convert inline markup to the subset supported by ReportLab paragraphs."""
+    value = escape(text, quote=False)
+    value = LINK_LINE.sub(r'<a href="\2" color="#0d4897">\1</a>', value)
+    value = re.sub(r"(?:~([^~]+)~|`([^`]+)`)", lambda match: f'<font name="{MONO}" color="#163E5D">{match[1] or match[2]}</font>', value)
     return re.sub(r'\*\*([^*]+)\*\*', r'<b>\1</b>', value)
 
 
 def label(drawing, x, y, text, font=REGULAR, size=9, anchor='middle', color=INK):
-    """Adicione um rótulo vetorial legível ao diagrama."""
+    """Place a text label in a vector figure using the document fonts."""
     drawing.add(String(x, y, text, fontName=font, fontSize=size,
                        textAnchor=anchor, fillColor=color))
 
 
 def arrow(drawing, points, dashed=False):
-    """Trace uma seta entre dois ou mais pontos e desenhe a ponta vetorial."""
+    """Draw a polyline with an arrowhead at the final diagram point."""
     for (x1, y1), (x2, y2) in zip(points, points[1:]):
         drawing.add(Line(x1, y1, x2, y2, strokeColor=BLUE, strokeWidth=1,
                          strokeDashArray=[3, 2] if dashed else None))
@@ -55,7 +96,7 @@ def arrow(drawing, points, dashed=False):
 
 
 def nodes(spec):
-    """Renderize um grafo com posições explícitas para controlar os cruzamentos."""
+    """Render a graph whose explicit coordinates keep labels and edges separate."""
     height = spec['height']
     drawing = Drawing(FIGURE, height)
     for edge in spec['edges']:
@@ -74,7 +115,7 @@ def nodes(spec):
 
 
 def sequence(spec):
-    """Renderize participantes, linhas de vida e mensagens ordenadas."""
+    """Render diagram participants, lifelines and messages in source order."""
     lanes, steps = spec['participants'], spec['steps']
     height = 43 + 19 * len(steps)
     drawing = Drawing(FIGURE, height)
@@ -100,7 +141,7 @@ def sequence(spec):
 
 
 def entity_relationship(spec):
-    """Renderize caixas de entidades, campos físicos e cardinalidades."""
+    """Render the technical document’s entity, field and cardinality diagram."""
     drawing = Drawing(FIGURE, 247)
     top = 242
     for x, width, title, fields in spec['entities']:
@@ -124,7 +165,7 @@ def entity_relationship(spec):
 
 
 def table(rows):
-    """Monte uma tabela paginável com colunas ponderadas e cabeçalho repetido."""
+    """Build a weighted table that repeats its header across page breaks."""
     count = len(rows[0])
     weights = {
         2: (0.31, 0.69), 3: (0.25, 0.23, 0.52),
@@ -151,7 +192,7 @@ def table(rows):
 
 
 def code_block(lines):
-    """Preserve a indentação e quebre linhas longas na largura disponível."""
+    """Preserve indentation and fit a code block without clipping its lines."""
     text = '\n'.join(lines)
     style = STYLES['code']
     widest = max((stringWidth(line, MONO, style.fontSize) for line in lines), default=0)
@@ -172,11 +213,13 @@ def code_block(lines):
 
 
 class Manual(BaseDocTemplate):
-    """Registre títulos, marcadores e destinos da navegação interna."""
+    """Track numbered headings for the linked table of contents and outline."""
 
-    def __init__(self, output):
-        super().__init__(str(output), pagesize=A4, title='JusCash Comunicações | Manual Técnico da API',
-                         author='', subject='Documentação técnica da API para o case JusCash')
+    def __init__(self, output, specification):
+        self.specification = specification
+        super().__init__(str(output), pagesize=A4, invariant=1,
+                         title=f'JusCash Comunicações | {specification.title}',
+                         author='', subject=specification.subtitle)
         frame = Frame(MARGIN, 48, CONTENT, HEIGHT - 100, leftPadding=0,
                       rightPadding=0, topPadding=0, bottomPadding=0)
         self.addPageTemplates(PageTemplate(id='manual', frames=[frame], onPage=page_furniture))
@@ -195,9 +238,12 @@ class Manual(BaseDocTemplate):
 
 
 def page_furniture(canvas, document):
-    """Desenhe a capa e os elementos de navegação das páginas internas."""
+    """Draw the appropriate cover and reusable page navigation."""
     canvas.saveState()
-    if document.page == 1:
+    specification = document.specification
+    if document.page == 1 and specification.diagrams is None:
+        user_cover(canvas, specification)
+    elif document.page == 1:
         canvas.setFillColor(PALE)
         canvas.roundRect(MARGIN, 192, CONTENT, 108, 7, fill=1, stroke=0)
         canvas.setFillColor(BLUE)
@@ -234,14 +280,53 @@ def page_furniture(canvas, document):
         canvas.setFont(BOLD, 8)
         canvas.drawString(MARGIN, HEIGHT-31, 'JUSCASH COMUNICAÇÕES')
         canvas.setFont(REGULAR, 8)
-        canvas.drawRightString(WIDTH-MARGIN, HEIGHT-31, 'MANUAL TÉCNICO DA API')
-        canvas.drawString(MARGIN, 25, 'JusCash Comunicações  /  Manual Técnico da API  /  v' + VERSION)
+        canvas.drawRightString(WIDTH-MARGIN, HEIGHT-31, specification.title.upper())
+        canvas.drawString(MARGIN, 25, f'JusCash Comunicações  /  {specification.title}')
         canvas.drawRightString(WIDTH-MARGIN, 25, str(document.page))
     canvas.restoreState()
 
 
-def body(text, diagrams):
-    """Converta a fonte editorial em elementos pagináveis do ReportLab."""
+def user_cover(canvas, specification):
+    """Use the application logo and colors on the functional manual's cover."""
+    canvas.setFillColor(BRAND_BLUE)
+    canvas.rect(MARGIN, HEIGHT - 90, 42, 4, fill=1, stroke=0)
+    canvas.setFillColor(NAVY)
+    canvas.roundRect(MARGIN, HEIGHT - 197, 245, 76, 8, fill=1, stroke=0)
+    canvas.drawImage(str(LOGO), MARGIN + 17, HEIGHT - 185, width=211, height=51,
+                     preserveAspectRatio=True, anchor='w', mask='auto')
+
+    canvas.setFillColor(NAVY)
+    canvas.setFont(BOLD, 39)
+    canvas.drawString(MARGIN, HEIGHT - 302, specification.title)
+    canvas.setFillColor(MUTED)
+    canvas.setFont(REGULAR, 14)
+    canvas.drawString(MARGIN, HEIGHT - 343, 'JusCash Comunicações')
+    canvas.drawString(MARGIN, HEIGHT - 370, specification.subtitle)
+
+    canvas.setFillColor(PALE)
+    canvas.roundRect(MARGIN, 186, CONTENT, 95, 8, fill=1, stroke=0)
+    canvas.setFillColor(BRAND_BLUE)
+    canvas.setFont(BOLD, 12)
+    canvas.drawString(MARGIN + 21, 246, 'Da consulta ao histórico do processo')
+    canvas.setFillColor(INK)
+    canvas.setFont(REGULAR, 11)
+    canvas.drawString(MARGIN + 21, 223, 'Acesse sua conta e consulte a lista de comunicações.')
+    canvas.drawString(MARGIN + 21, 205, 'Use os filtros para encontrar processos e ler suas movimentações.')
+
+
+def screenshot(source, relative_path, caption):
+    """Resolve a screenshot beside its Markdown and keep its caption on the same page."""
+    path = source.parent / relative_path
+    image = Image(str(path))
+    scale = min(CONTENT / image.imageWidth, IMAGE_MAX_HEIGHT / image.imageHeight, 0.9)
+    image.drawWidth = image.imageWidth * scale
+    image.drawHeight = image.imageHeight * scale
+    image.hAlign = 'CENTER'
+    return KeepTogether([image, Paragraph(inline(caption), STYLES['caption'])])
+
+
+def body(text, source, diagrams):
+    """Convert the Markdown source into paginatable text, figures and tables."""
     lines, i, figure_number = text.splitlines(), 0, 0
     output = []
     builders = {'nodes': nodes, 'sequence': sequence, 'er': entity_relationship}
@@ -252,9 +337,7 @@ def body(text, diagrams):
             continue
         if line == '<page>':
             output.append(PageBreak())
-        elif line.startswith('[') and line.endswith(']'):
-            if line != '[codigo]':
-                raise ValueError(f'Marcador desconhecido: {line}')
+        elif line == '[codigo]':
             start = i
             while i < len(lines) and lines[i] != '[/codigo]':
                 i += 1
@@ -271,6 +354,10 @@ def body(text, diagrams):
                 rows.append([cell.strip() for cell in lines[i].strip('|').split(' | ')])
                 i += 1
             output.append(table(rows))
+        elif match := IMAGE_LINE.fullmatch(line):
+            caption, relative_path = match.groups()
+            figure_number += 1
+            output.append(screenshot(source, relative_path, f'Figura {figure_number}. {caption}'))
         elif line.startswith('!diagram '):
             key, caption = line[9:].split(' | ', 1)
             figure_number += 1
@@ -284,22 +371,51 @@ def body(text, diagrams):
     return output
 
 
-def main():
-    """Leia as fontes locais e gere o PDF com sumário e marcadores."""
+def build_document(specification):
+    """Write a complete PDF before replacing any previous version of the same document."""
     toc = TableOfContents(levelStyles=[STYLES['toc1'], STYLES['toc2']],
                           dotsMinLevel=0, tableStyle=TableStyle([
                               ('TOPPADDING', (0, 0), (-1, -1), 1.8),
                               ('BOTTOMPADDING', (0, 0), (-1, -1), 1.8),
                           ]))
-    diagrams = json.loads((ROOT / 'diagramas.json').read_text(encoding='utf-8'))
-    source = (ROOT / 'manual.md').read_text(encoding='utf-8')
+    source = specification.source.read_text(encoding='utf-8')
+    diagrams = {}
+    if specification.diagrams:
+        diagrams = json.loads(specification.diagrams.read_text(encoding='utf-8'))
+
     story = [Spacer(1, 1), PageBreak(),
              Paragraph('Sumário', STYLES['h1']), toc, PageBreak()]
-    story.extend(body(source, diagrams))
-    output = ROOT / 'manual-tecnico-api.pdf'
-    Manual(output).multiBuild(story)
-    print(output)
+    story.extend(body(source, specification.source, diagrams))
+
+    with NamedTemporaryFile(dir=DOCS, suffix='.pdf', delete=False) as temporary:
+        output = Path(temporary.name)
+
+    try:
+        Manual(output, specification).multiBuild(story)
+        output.replace(specification.output)
+    finally:
+        output.unlink(missing_ok=True)
+
+
+def main():
+    """Select one or both documents and report failures to the calling terminal."""
+    parser = argparse.ArgumentParser(description='Gera os PDFs da documentação JusCash.')
+    parser.add_argument('document', nargs='?', choices=DOCUMENTS)
+    options = parser.parse_args()
+    targets = (options.document,) if options.document else DOCUMENTS
+
+    for key in targets:
+        specification = DOCUMENTS[key]
+        print(f'Gerando {specification.title}…', flush=True)
+        try:
+            build_document(specification)
+        except Exception as error:
+            print(f'Falha em {specification.source.name}: {error}', file=sys.stderr)
+            return 1
+        print(f'PDF gerado em {specification.output.relative_to(DOCS.parent)}')
+
+    return 0
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())

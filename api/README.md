@@ -367,3 +367,7 @@ Erros de validação de campos retornam `detail` como uma lista de mensagens. Um
   "message": "Unauthorized"
 }
 ```
+
+## Documentação técnica da API
+
+Acesse o [PDF](../docs/api-technical-documentation.pdf) ou a [fonte Markdown](../docs/api/technical-documentation.md). Os comandos de geração estão no [README principal](../README.md#regenerar-os-pdfs).

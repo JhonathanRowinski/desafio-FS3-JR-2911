@@ -40,7 +40,7 @@ export function AppRouter() {
   const route = useRoutes(appRoutes);
 
   return (
-    <Suspense fallback={<p role="status">Carregando…</p>}>
+    <Suspense fallback={null}>
       {route}
     </Suspense>
   );
